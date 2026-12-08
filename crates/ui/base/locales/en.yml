@@ -1290,6 +1290,15 @@ agents:
   toast:
     open_chat: Open chat
     review: Review
+reconnect:
+  title: "Reconnect your account?"
+  body: "%{app} will restart. Sign in again with the same account. Your chats, drafts and settings will stay on this device."
+  in_call: "Reconnecting will end your current call."
+  demo: "You can’t reconnect an account in demo mode."
+  custom_session: "You can’t reconnect an account when the app is running with --endpoint or --database."
+  incomplete: "The app couldn’t finish reconnecting. Restart the app to try again."
+  given_up: "The app couldn’t reconnect after several attempts and has stopped trying."
+  wrong_account: "You selected a different account. Sign in with the account you’re reconnecting."
 auth:
   sign_in: Sign in
   splash:
@@ -1363,6 +1372,7 @@ status_menu:
   org_sign_in: There was a problem with this organization. Switch to learn more.
   org_live_blocked: No notifications from this organization. Your organization's network blocks them. Switch to see new messages.
   view_account: View account
+  reconnect_now: Reconnect now
   sign_out: "Sign out"
   switch_account: Switch account
   set_status_message: Set status message

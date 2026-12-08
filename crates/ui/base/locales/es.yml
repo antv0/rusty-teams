@@ -735,6 +735,15 @@ agents:
   toast:
     open_chat: Abrir chat
     review: Revisar
+reconnect:
+  title: "¿Volver a conectar tu cuenta?"
+  body: "%{app} se reiniciará. Vuelve a iniciar sesión con la misma cuenta. Tus chats, borradores y ajustes se conservarán en este dispositivo."
+  in_call: "Si vuelves a conectar tu cuenta, finalizará la llamada en curso."
+  demo: "No puedes volver a conectar una cuenta en el modo de demostración."
+  custom_session: "No puedes volver a conectar una cuenta si la aplicación se ha iniciado con --endpoint o --database."
+  incomplete: "No se ha podido restablecer la conexión. Reinicia la aplicación para volver a intentarlo."
+  given_up: "La aplicación no ha podido restablecer la conexión tras varios intentos y ha dejado de intentarlo."
+  wrong_account: "Has seleccionado otra cuenta. Inicia sesión con la cuenta que quieres volver a conectar."
 auth:
   sign_in: Iniciar sesión
   splash:
@@ -767,6 +776,7 @@ shell:
 status_menu:
   guest_org: "%{name} (Invitado)"
   view_account: Ver cuenta
+  reconnect_now: Volver a conectar ahora
   sign_out: "Cerrar sesión"
   switch_account: "Cambiar de cuenta"
   set_status_message: Establecer mensaje de estado

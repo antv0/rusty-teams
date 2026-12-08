@@ -1290,6 +1290,15 @@ agents:
   toast:
     open_chat: Otvoriť chat
     review: Skontrolovať
+reconnect:
+  title: "Znova pripojiť váš účet?"
+  body: "Aplikácia %{app} sa reštartuje. Znova sa prihláste tým istým účtom. Vaše chaty, koncepty a nastavenia zostanú v tomto zariadení."
+  in_call: "Opätovným pripojením sa ukončí aktuálny hovor."
+  demo: "V demo režime nemožno znova pripojiť účet."
+  custom_session: "Účet nemožno znova pripojiť, keď aplikácia beží s parametrom --endpoint alebo --database."
+  incomplete: "Aplikácii sa nepodarilo dokončiť opätovné pripojenie. Reštartujte aplikáciu a skúste to znova."
+  given_up: "Po niekoľkých neúspešných pokusoch sa aplikácia prestala pokúšať o opätovné pripojenie."
+  wrong_account: "Vybrali ste iný účet. Prihláste sa účtom, ktorý chcete znova pripojiť."
 auth:
   sign_in: Prihlásiť sa
   splash:
@@ -1363,6 +1372,7 @@ status_menu:
   org_sign_in: V tejto organizácii sa vyskytol problém. Prepnite sa do nej a zistite viac.
   org_live_blocked: Žiadne oznámenia z tejto organizácie. Sieť vašej organizácie ich blokuje. Prepnite sa, ak chcete vidieť nové správy.
   view_account: Zobraziť účet
+  reconnect_now: Znova pripojiť teraz
   sign_out: "Odhlásiť sa"
   switch_account: Prepnúť účet
   set_status_message: Nastaviť stavovú správu

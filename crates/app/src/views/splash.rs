@@ -55,6 +55,10 @@ pub enum Phase {
 }
 
 pub fn phase(facts: &StartupFacts) -> Phase {
+    // Let the recovery banner offer another sign-in with the original account.
+    if matches!(facts.connection, ConnectionState::WrongAccount) {
+        return Phase::Ready;
+    }
     // Personal MSA refusal wins over a still-open managed browser (AwaitingSignIn
     // after the user signed in with a consumer account) and over GIVE_UP_AFTER.
     if matches!(facts.connection, ConnectionState::UnsupportedAccount) {

@@ -1290,6 +1290,15 @@ agents:
   toast:
     open_chat: 開啟聊天
     review: 檢視
+reconnect:
+  title: "確定要重新連線至您的帳戶嗎？"
+  body: "%{app} 將重新啟動。請使用相同的帳戶再次登入。您的聊天內容、草稿與設定會保留在這台裝置上。"
+  in_call: "重新連線將會結束目前的通話。"
+  demo: "示範模式下無法重新連線至帳戶。"
+  custom_session: "使用 --endpoint 或 --database 參數啟動應用程式時，無法重新連線至帳戶。"
+  incomplete: "應用程式無法完成重新連線。請重新啟動應用程式後再試一次。"
+  given_up: "應用程式多次嘗試重新連線都未成功，已停止重試。"
+  wrong_account: "您選取了其他帳戶。請使用要重新連線的帳戶登入。"
 auth:
   sign_in: 登入
   splash:
@@ -1363,6 +1372,7 @@ status_menu:
   org_sign_in: 這個組織發生問題，請切換過去以深入了解。
   org_live_blocked: 沒有來自此組織的通知。您組織的網路封鎖了這些通知。切換以查看新訊息。
   view_account: 檢視帳戶
+  reconnect_now: 立即重新連線
   sign_out: "登出"
   switch_account: 切換帳戶
   set_status_message: 設定狀態訊息

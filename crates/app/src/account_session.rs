@@ -142,8 +142,11 @@ impl AccountSession {
                 .map(|path| Orgs::load(&path))
                 .unwrap_or_default()
         };
-        // The email prompt compares the typed email with the account of the home org's cache.
-        let start_org = orgs.active_guest().cloned().filter(|_| !needs_email_prompt);
+        // The email prompt and a reconnect's wrong-account banner belong to the home org.
+        let start_org = orgs.active_guest().cloned().filter(|_| {
+            !needs_email_prompt
+                && !reconnect_marker(&account, arguments).is_some_and(|path| path.exists())
+        });
         orgs.active = None;
         let store = if arguments.demo {
             let store = Store::open_in_memory().expect("in-memory store");
@@ -231,6 +234,7 @@ impl AccountSession {
             self.context,
             self.personal_account.clone(),
             self.presence.clone(),
+            reconnect_marker(&self.account, arguments),
         );
         app_base::runtime::handle().spawn(async move {
             while let Some(event) = backend_events.recv().await {
@@ -428,6 +432,15 @@ impl SessionEvents {
         })
         .detach();
     }
+}
+
+fn reconnect_marker(account: &Account, arguments: &Arguments) -> Option<PathBuf> {
+    if arguments.demo || arguments.database.is_some() || arguments.endpoint.is_some() {
+        return None;
+    }
+    account
+        .data_local_dir()
+        .map(|dir| dir.join(backend::RECONNECT_MARKER))
 }
 
 pub(crate) fn data_path(account: &Account, name: &str) -> PathBuf {

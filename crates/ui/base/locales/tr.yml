@@ -1290,6 +1290,15 @@ agents:
   toast:
     open_chat: Sohbeti aç
     review: İncele
+reconnect:
+  title: Hesabınız yeniden bağlansın mı?
+  body: "%{app} yeniden başlatılacak. Aynı hesapla tekrar oturum açın. Sohbetleriniz, taslaklarınız ve ayarlarınız bu cihazda kalacak."
+  in_call: Yeniden bağlandığınızda mevcut aramanız sona erer.
+  demo: Demo modunda hesap yeniden bağlanamaz.
+  custom_session: Uygulama --endpoint veya --database ile çalışırken hesap yeniden bağlanamaz.
+  incomplete: Uygulama yeniden bağlanma işlemini tamamlayamadı. Tekrar denemek için uygulamayı yeniden başlatın.
+  given_up: Uygulama birkaç denemeden sonra yeniden bağlanamadı ve denemeyi bıraktı.
+  wrong_account: Farklı bir hesap seçtiniz. Yeniden bağlamak istediğiniz hesapla oturum açın.
 auth:
   sign_in: Oturum aç
   splash:
@@ -1363,6 +1372,7 @@ status_menu:
   org_sign_in: "Bu kuruluşla ilgili bir sorun oluştu. Ayrıntılar için bu kuruluşa geçin."
   org_live_blocked: Bu kuruluştan bildirim yok. Kuruluşunuzun ağı bunları engelliyor. Yeni iletileri görmek için geçiş yapın.
   view_account: Hesabı görüntüle
+  reconnect_now: Şimdi yeniden bağlan
   sign_out: Oturumu kapat
   switch_account: Hesap değiştir
   set_status_message: Durum iletisi ayarla

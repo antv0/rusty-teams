@@ -1290,6 +1290,15 @@ agents:
   toast:
     open_chat: Ouvrir la conversation
     review: Vérifier
+reconnect:
+  title: "Reconnecter votre compte ?"
+  body: "%{app} va redémarrer. Reconnectez-vous avec le même compte. Vos conversations, brouillons et paramètres seront conservés sur cet appareil."
+  in_call: "La reconnexion mettra fin à votre appel en cours."
+  demo: "Vous ne pouvez pas reconnecter un compte en mode démo."
+  custom_session: "Vous ne pouvez pas reconnecter un compte si l’application a été lancée avec --endpoint ou --database."
+  incomplete: "La connexion n’a pas pu être rétablie. Redémarrez l’application pour réessayer."
+  given_up: "Après plusieurs échecs, l’application a cessé de tenter de rétablir la connexion."
+  wrong_account: "Vous avez sélectionné un autre compte. Connectez-vous avec le compte que vous souhaitez reconnecter."
 auth:
   sign_in: Se connecter
   splash:
@@ -1363,6 +1372,7 @@ status_menu:
   org_sign_in: Un problème est survenu avec cette organisation. Changez de compte pour en savoir plus.
   org_live_blocked: Aucune notification de cette organisation. Le réseau de votre organisation les bloque. Changez de compte pour voir les nouveaux messages.
   view_account: Afficher le compte
+  reconnect_now: Se reconnecter maintenant
   sign_out: "Se déconnecter"
   switch_account: "Changer de compte"
   set_status_message: "Définir le message d'état"

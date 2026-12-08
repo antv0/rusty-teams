@@ -735,6 +735,15 @@ agents:
   toast:
     open_chat: Chat openen
     review: Bekijken
+reconnect:
+  title: "Je account opnieuw verbinden?"
+  body: "%{app} wordt opnieuw gestart. Meld je opnieuw aan met hetzelfde account. Je chats, concepten en instellingen blijven op dit apparaat bewaard."
+  in_call: "Als je je account opnieuw verbindt, wordt je huidige gesprek beëindigd."
+  demo: "Je kunt een account niet opnieuw verbinden in de demomodus."
+  custom_session: "Je kunt een account niet opnieuw verbinden als de app is gestart met --endpoint of --database."
+  incomplete: "De verbinding kon niet worden hersteld. Start de app opnieuw om het nog eens te proberen."
+  given_up: "Na meerdere mislukte pogingen probeert de app de verbinding niet meer te herstellen."
+  wrong_account: "Je hebt een ander account gekozen. Meld je aan met het account dat je opnieuw wilt verbinden."
 auth:
   sign_in: Aanmelden
   splash:
@@ -768,6 +777,7 @@ status_menu:
   guest_org: "%{name} (Gast)"
   org_live_blocked: Geen meldingen van deze organisatie. Het netwerk van je organisatie blokkeert ze. Schakel over om nieuwe berichten te zien.
   view_account: Account bekijken
+  reconnect_now: Nu opnieuw verbinden
   sign_out: "Afmelden"
   switch_account: "Van account wisselen"
   set_status_message: Statusbericht instellen

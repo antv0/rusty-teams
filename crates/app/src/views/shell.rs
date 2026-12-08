@@ -118,6 +118,7 @@ pub fn install_globals(state: &Entity<AppState>, user_input: Arc<UserInput>, cx:
         },
         activity_for,
         confirm_sign_out: crate::sign_out::confirm,
+        reconnect: crate::sign_out::reconnect,
         quit_would_ask: crate::quit::would_ask,
         request_quit: |cx| crate::quit::request(crate::quit::QuitFrom::MainWindow, cx),
         main_window: |cx| {
@@ -1740,7 +1741,11 @@ impl Render for AppShell {
                 render_connection_banner(
                     banner,
                     rail_space(window_width),
-                    cx.listener(|this, _, _, cx| {
+                    cx.listener(|this, _, window, cx| {
+                        if this.state.read(cx).banner_action_reconnects_account() {
+                            crate::sign_out::reconnect(&this.state, window, cx);
+                            return;
+                        }
                         this.state.update(cx, |state, cx| {
                             if state.banner_action_signs_in()
                                 && let Some(browser) = &state.browser

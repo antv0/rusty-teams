@@ -24,6 +24,7 @@ use crate::renewal_wait::RenewalWait;
 
 pub type Engine = SyncEngine<Graph>;
 
+pub const RECONNECT_MARKER: &str = "reconnect-verify";
 const FORWARD_HEAL_PAUSE: Duration = Duration::from_secs(2);
 /// Between two chats whose list line is looked up after a sync.
 const LINE_FILL_PAUSE: Duration = Duration::from_millis(500);
@@ -75,6 +76,7 @@ pub enum ConnectionState {
     LoginRequired,
     /// Work Teams refused a personal Microsoft account (e.g. AADSTS9002332). Do not re-prompt sign-in; retry about once a minute.
     UnsupportedAccount,
+    WrongAccount,
     Failed(String),
 }
 
@@ -449,6 +451,7 @@ pub fn start(
         TeamsContext::Work,
         None,
         presence,
+        None,
     )
 }
 
@@ -462,6 +465,7 @@ pub fn start_with_context(
     context: TeamsContext,
     personal_account: Option<String>,
     presence: presence_link::Unregister,
+    reconnect_marker: Option<std::path::PathBuf>,
 ) -> mpsc::UnboundedReceiver<BackendEvent> {
     let (sender, receiver) = mpsc::unbounded_channel();
     if REQUEST_COUNT_STARTED.set(()).is_ok() {
@@ -476,6 +480,7 @@ pub fn start_with_context(
         context,
         personal_account,
         presence,
+        reconnect_marker,
         sender,
     ));
     receiver
@@ -490,6 +495,7 @@ async fn supervise(
     context: TeamsContext,
     personal_account: Option<String>,
     presence: presence_link::Unregister,
+    reconnect_marker: Option<std::path::PathBuf>,
     events: EventSender,
 ) {
     let _ = events.send(BackendEvent::Connection(ConnectionState::Connecting));
@@ -497,7 +503,15 @@ async fn supervise(
         crate::personal_sync::supervise_personal(store, transport, events, personal_account).await;
         return;
     }
-    let home = Home::connect(account, transport, &events).await;
+    // The guest orgs now open only after the home session has been checked.
+    let home = Home::connect(
+        account,
+        transport,
+        &events,
+        &store,
+        reconnect_marker.as_deref(),
+    )
+    .await;
     let watches = OrgWatches::default();
     tokio::spawn(org_list(
         home.session.clone(),
@@ -634,11 +648,56 @@ struct Home {
     renewal: Arc<RenewalWait>,
 }
 
+fn reconnect_error(error: impl std::fmt::Display) -> ConnectionState {
+    ConnectionState::Failed(shorten(&error.to_string()))
+}
+
+fn require_matching_id(cached: Option<&str>, authenticated: &str) -> Result<(), ConnectionState> {
+    match cached {
+        Some(id) if !id.trim().is_empty() && id.eq_ignore_ascii_case(authenticated) => Ok(()),
+        _ => Err(ConnectionState::WrongAccount),
+    }
+}
+
+async fn verify_org_identity(store: &Store, session: Session) -> Result<(), ConnectionState> {
+    let cached_user = store.meta("me_user_id").map_err(reconnect_error)?;
+    let cached_tenant = store.meta("me_home_tenant_id").map_err(reconnect_error)?;
+    let graph = Graph::new(session);
+    let user = graph.me().await.map_err(|error| match error {
+        graph::Error::Session(inner) => classify_session_error(&inner),
+        other => ConnectionState::Failed(shorten(&other.to_string())),
+    })?;
+    require_matching_id(cached_user.as_deref(), &user.id)?;
+    if let Some(expected) = cached_tenant.as_deref() {
+        let tenant = teams_core::Remote::my_tenant_id(&graph)
+            .await
+            .map_err(|error| classify_core_error(&error))?;
+        require_matching_id(Some(expected), &tenant)?;
+    }
+    Ok(())
+}
+
+async fn check_reconnect_marker(
+    marker: &std::path::Path,
+    verification: impl Future<Output = Result<(), ConnectionState>>,
+) -> Result<(), ConnectionState> {
+    match std::fs::symlink_metadata(marker) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Ok(metadata) if metadata.is_file() && metadata.len() == 0 => {}
+        Err(error) => return Err(reconnect_error(error)),
+        Ok(_) => return Err(ConnectionState::WrongAccount),
+    }
+    verification.await?;
+    std::fs::remove_file(marker).map_err(reconnect_error)
+}
+
 impl Home {
     async fn connect(
         account: Account,
         transport: Arc<dyn Transport>,
         events: &EventSender,
+        store: &Store,
+        reconnect_marker: Option<&std::path::Path>,
     ) -> Home {
         let refusal = RefusalOnce {
             account: account.clone(),
@@ -650,6 +709,18 @@ impl Home {
             match Session::with_transport(transport.clone(), SessionConfig::for_app()).await {
                 Ok(session) => {
                     renewal.renewed();
+                    if let Some(marker) = reconnect_marker
+                        && let Err(state) = check_reconnect_marker(
+                            marker,
+                            verify_org_identity(store, session.clone()),
+                        )
+                        .await
+                    {
+                        let wait = retry_after(&state);
+                        let _ = events.send(BackendEvent::Connection(state));
+                        tokio::time::sleep(wait).await;
+                        continue;
+                    }
                     break session;
                 }
                 Err(error) => {
@@ -1717,6 +1788,56 @@ fn request_count_line(counts: &[(&str, u64)], minutes: f64) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn recovery_requires_a_known_nonempty_matching_identity() {
+        assert!(require_matching_id(Some("ABC"), "abc").is_ok());
+        for (cached, authenticated) in [(None, "abc"), (Some(""), ""), (Some("abc"), "def")] {
+            assert_eq!(
+                require_matching_id(cached, authenticated),
+                Err(ConnectionState::WrongAccount)
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn recovery_marker_survives_failed_checks_until_verified() {
+        let dir = tempfile::tempdir().unwrap();
+        let marker = dir.path().join(RECONNECT_MARKER);
+        assert!(
+            check_reconnect_marker(&marker, async { panic!("ordinary startup") })
+                .await
+                .is_ok()
+        );
+        std::fs::write(&marker, []).unwrap();
+        for state in [
+            ConnectionState::WrongAccount,
+            ConnectionState::LoginRequired,
+        ] {
+            assert_eq!(
+                check_reconnect_marker(&marker, async { Err(state.clone()) }).await,
+                Err(state)
+            );
+            assert!(marker.is_file());
+        }
+        check_reconnect_marker(&marker, async { Ok(()) })
+            .await
+            .unwrap();
+        assert!(!marker.exists());
+    }
+
+    #[tokio::test]
+    async fn malformed_recovery_marker_blocks_startup_and_is_retained() {
+        let dir = tempfile::tempdir().unwrap();
+        let marker = dir.path().join(RECONNECT_MARKER);
+        std::fs::write(&marker, b"unexpected").unwrap();
+        assert!(
+            check_reconnect_marker(&marker, async { Ok(()) })
+                .await
+                .is_err()
+        );
+        assert!(marker.is_file());
+    }
+
     #[test]
     fn a_start_that_drops_at_once_still_backs_off() {
         assert!(!start_worked(false, Duration::from_secs(5)));

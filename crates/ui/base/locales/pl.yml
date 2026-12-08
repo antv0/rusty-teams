@@ -1290,6 +1290,15 @@ agents:
   toast:
     open_chat: Otwórz czat
     review: Przejrzyj
+reconnect:
+  title: "Ponownie połączyć konto?"
+  body: "%{app} uruchomi się ponownie. Zaloguj się ponownie na to samo konto. Twoje czaty, wersje robocze i ustawienia pozostaną na tym urządzeniu."
+  in_call: "Ponowne połączenie z kontem zakończy trwającą rozmowę."
+  demo: "W trybie demonstracyjnym nie można ponownie połączyć konta."
+  custom_session: "Nie można ponownie połączyć konta, gdy aplikacja działa z parametrem --endpoint lub --database."
+  incomplete: "Aplikacji nie udało się dokończyć ponownego łączenia. Uruchom aplikację ponownie, aby spróbować jeszcze raz."
+  given_up: "Aplikacji nie udało się ponownie połączyć mimo kilku prób. Nie będzie już ponawiać połączenia."
+  wrong_account: "Wybrano inne konto. Zaloguj się na konto, które chcesz ponownie połączyć."
 auth:
   sign_in: Zaloguj się
   splash:
@@ -1363,6 +1372,7 @@ status_menu:
   org_sign_in: Wystąpił problem z tą organizacją. Przełącz się, aby dowiedzieć się więcej.
   org_live_blocked: Brak powiadomień z tej organizacji. Sieć Twojej organizacji je blokuje. Przełącz się, aby zobaczyć nowe wiadomości.
   view_account: Wyświetl konto
+  reconnect_now: Połącz ponownie teraz
   sign_out: "Wyloguj się"
   switch_account: Przełącz konto
   set_status_message: Ustaw komunikat o stanie

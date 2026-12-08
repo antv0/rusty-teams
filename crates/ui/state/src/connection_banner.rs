@@ -30,6 +30,7 @@ pub enum BannerKind {
     SignInLost,
     SignIn,
     UnsupportedAccount,
+    WrongAccount,
     LiveUnavailable,
 }
 
@@ -53,6 +54,9 @@ pub fn banner_kind(
     if matches!(connection, ConnectionState::UnsupportedAccount) {
         return Some(BannerKind::UnsupportedAccount);
     }
+    if matches!(connection, ConnectionState::WrongAccount) {
+        return Some(BannerKind::WrongAccount);
+    }
     match browser_sign_in {
         BrowserSignInState::AwaitingSignIn => return Some(BannerKind::SignIn),
         BrowserSignInState::Opening | BrowserSignInState::Finishing => {
@@ -71,6 +75,7 @@ pub fn banner_kind(
         ConnectionState::Connecting => return Some(BannerKind::Connecting),
         ConnectionState::LoginRequired => return Some(BannerKind::SignIn),
         ConnectionState::UnsupportedAccount => return Some(BannerKind::UnsupportedAccount),
+        ConnectionState::WrongAccount => return Some(BannerKind::WrongAccount),
         // A browser that is missing or did not start cannot open a sign-in window either.
         ConnectionState::NoAppTab => return Some(BannerKind::SignInLost),
         ConnectionState::NoBrowser | ConnectionState::Failed(_) => {
@@ -117,6 +122,10 @@ pub fn banner_text(kind: BannerKind, last_sync: Option<DateTime<Utc>>) -> Banner
             banner.action = Some(app_base::ui_locale::tr("auth.sign_in"));
             banner
         }
+        BannerKind::WrongAccount => BannerText {
+            action: Some(app_base::ui_locale::tr("status_menu.reconnect_now")),
+            ..text("reconnect.wrong_account")
+        },
         BannerKind::LiveUnavailable => BannerText {
             action: Some(app_base::ui_locale::tr("common.retry")),
             ..text("auth.banner.live_unavailable")
@@ -322,6 +331,11 @@ impl AppState {
         signs_in(self.connection_banner.visible()) && signs_in(self.wanted_banner())
     }
 
+    pub fn banner_action_reconnects_account(&self) -> bool {
+        self.connection_banner.visible() == Some(BannerKind::WrongAccount)
+            && self.connection == ConnectionState::WrongAccount
+    }
+
     /// Reconnects now. An offline banner says Connecting until the try is answered.
     pub fn retry_live(&mut self, cx: &mut Context<Self>) {
         let Some(retry) = &self.live_retry else {
@@ -350,6 +364,19 @@ mod tests {
 
     use crate::app_state::{AppState, Mode};
     use crate::backend::{BackendEvent, ConnectionState, LiveState};
+
+    #[test]
+    fn wrong_account_offers_recovery_even_when_the_browser_reports_sign_in() {
+        assert_eq!(
+            banner_kind(
+                &ConnectionState::WrongAccount,
+                LiveState::Off,
+                &crate::browser_sign_in::BrowserSignInState::AwaitingSignIn
+            ),
+            Some(BannerKind::WrongAccount)
+        );
+        assert!(banner_text(BannerKind::WrongAccount, None).action.is_some());
+    }
     use crate::browser_sign_in::BrowserSignInState;
 
     #[test]

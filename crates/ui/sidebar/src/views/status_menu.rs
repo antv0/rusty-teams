@@ -278,6 +278,10 @@ fn status_menu(
 ) -> PopupMenu {
     let header_context = context.clone();
     let message_app = context.app.clone();
+    let reconnect_app = context.app.clone();
+    let account = reconnect_app.read(cx);
+    let can_reconnect = account.mode.context == state::account_context::TeamsContext::Work
+        && !state::account_context::work_profile_is_shared(account.account.name());
     let row_label = match &context.summary.until {
         Some(until) => format!("{} {until}", context.summary.label),
         None => context.summary.label.to_owned(),
@@ -306,6 +310,15 @@ fn status_menu(
                     message_app.update(cx, |state, cx| state.request_status_message(cx));
                 }),
         )
+        .when(can_reconnect, |popup| {
+            popup.separator().item(
+                PopupMenuItem::new(tr("status_menu.reconnect_now"))
+                    .icon(menu_icon(IconName::RefreshCw))
+                    .on_click(move |_, window, cx| {
+                        super::app_hooks::reconnect(&reconnect_app, window, cx)
+                    }),
+            )
+        })
 }
 
 /// One row per organization of the account, the open one checked and the others with their

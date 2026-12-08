@@ -18,6 +18,7 @@ pub struct AppHooks {
     pub loaded_orgs: fn(&App) -> Vec<Entity<AppState>>,
     pub activity_for: fn(&Entity<AppState>, &App) -> Option<Entity<ActivityCenter>>,
     pub confirm_sign_out: fn(&Entity<AppState>, &mut Window, &mut App),
+    pub reconnect: fn(&Entity<AppState>, &mut Window, &mut App),
     /// True when a quit now would show a question first.
     pub quit_would_ask: fn(&App) -> bool,
     /// Quits, or asks in the main window first.
@@ -46,6 +47,12 @@ pub fn activity_for(state: &Entity<AppState>, cx: &App) -> Option<Entity<Activit
 pub fn confirm_sign_out(state: &Entity<AppState>, window: &mut Window, cx: &mut App) {
     if let Some(hooks) = cx.try_global::<AppHooks>().copied() {
         (hooks.confirm_sign_out)(state, window, cx);
+    }
+}
+
+pub fn reconnect(state: &Entity<AppState>, window: &mut Window, cx: &mut App) {
+    if let Some(hooks) = cx.try_global::<AppHooks>().copied() {
+        (hooks.reconnect)(state, window, cx);
     }
 }
 

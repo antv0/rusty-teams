@@ -1290,6 +1290,15 @@ agents:
   toast:
     open_chat: Chat öffnen
     review: Prüfen
+reconnect:
+  title: "Konto erneut verbinden?"
+  body: "%{app} startet neu. Melde dich erneut mit demselben Konto an. Deine Chats, Entwürfe und Einstellungen bleiben auf diesem Gerät."
+  in_call: "Wenn du dein Konto erneut verbindest, endet dein aktueller Anruf."
+  demo: "Im Demomodus kannst du kein Konto erneut verbinden."
+  custom_session: "Du kannst dein Konto nicht erneut verbinden, wenn die App mit --endpoint oder --database läuft."
+  incomplete: "Die Verbindung konnte nicht wiederhergestellt werden. Starte die App neu, um es erneut zu versuchen."
+  given_up: "Die App konnte die Verbindung nach mehreren Versuchen nicht wiederherstellen und versucht es nicht weiter."
+  wrong_account: "Du hast ein anderes Konto ausgewählt. Melde dich mit dem Konto an, das du erneut verbinden möchtest."
 auth:
   sign_in: Anmelden
   splash:
@@ -1363,6 +1372,7 @@ status_menu:
   org_sign_in: Bei dieser Organisation ist ein Problem aufgetreten. Wechseln Sie zu dieser Organisation, um weitere Informationen zu erhalten.
   org_live_blocked: Keine Benachrichtigungen von dieser Organisation. Das Netzwerk Ihrer Organisation blockiert sie. Wechseln Sie, um neue Nachrichten zu sehen.
   view_account: Konto anzeigen
+  reconnect_now: Jetzt erneut verbinden
   sign_out: "Abmelden"
   switch_account: Konto wechseln
   set_status_message: Statusmeldung festlegen

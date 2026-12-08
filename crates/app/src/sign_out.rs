@@ -1,4 +1,4 @@
-//! Sign out from the account menu, as in Teams.
+//! Sign out or reconnect from the account menu.
 //!
 //! The session lives in the sign-in browser profile (ADR 0003), and the account's chats, drafts
 //! and local settings live in the cache databases. Neither can be removed while this process
@@ -23,16 +23,20 @@ use state::work_sign_out::{WORK_SIGN_OUT_FILE, WorkSignOut};
 use store::account::Account;
 
 use crate::app_state::{AppState, ColdStartAccountChange};
+use crate::backend::RECONNECT_MARKER as VERIFY_MARKER;
 
 /// Left in the data folder by a sign-out; the next start removes the account and then this file.
 /// Count-only, so an older build that parses the whole file as an integer still retries a full
 /// wipe instead of treating leftover profile paths as attempt zero.
 const MARKER_FILE: &str = "sign-out-pending";
+const RECONNECT_MARKER: &str = "reconnect-pending";
 /// Leftover Flatpak/snap profile paths still to stop and erase. Older builds ignore this file.
 const LEFTOVER_FILE: &str = "sign-out-pending-profiles";
 /// Account files and folders in the data folder, besides the cache databases. Both contexts are
 /// covered: a personal sign-in keeps its images and its `account-context.json` too.
-const ACCOUNT_ENTRIES: [&str; 11] = [
+const ACCOUNT_ENTRIES: [&str; 13] = [
+    RECONNECT_MARKER,
+    VERIFY_MARKER,
     app_base::orgs::ORGS_FILE,
     state::account_context::CONTEXT_FILE,
     "account-context.json.tmp",
@@ -48,7 +52,9 @@ const ACCOUNT_ENTRIES: [&str; 11] = [
 ];
 /// The entries of [`ACCOUNT_ENTRIES`] that go with the work account alone. `images` is the
 /// picture cache of both contexts: what the personal one had in it loads again.
-const WORK_ENTRIES: [&str; 4] = [
+const WORK_ENTRIES: [&str; 6] = [
+    RECONNECT_MARKER,
+    VERIFY_MARKER,
     app_base::orgs::ORGS_FILE,
     "images",
     "banners",
@@ -87,9 +93,19 @@ const BROWSER_CLOSE_WAIT: Duration = Duration::from_secs(4);
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 const BROWSER_STOP_WAIT: Duration = Duration::from_secs(15);
 
+#[derive(Clone)]
+enum Reset {
+    SignOut(Option<String>),
+    Reconnect,
+}
+
 /// Asks before signing out; the dialog says what goes away and that a call ends.
 pub fn confirm(state: &Entity<AppState>, window: &mut Window, cx: &mut App) {
-    confirm_with(state, None, window, cx);
+    confirm_with(state, Reset::SignOut(None), None, window, cx);
+}
+
+pub fn reconnect(state: &Entity<AppState>, window: &mut Window, cx: &mut App) {
+    confirm_with(state, Reset::Reconnect, None, window, cx);
 }
 
 /// Asks before the email typed at the cold-start prompt replaces the account that is signed
@@ -100,58 +116,72 @@ pub fn confirm_account_change(
     window: &mut Window,
     cx: &mut App,
 ) {
-    confirm_with(state, Some(change), window, cx);
+    let accounts = [
+        ("signed_in", change.signed_in.as_str()),
+        ("typed", change.typed.as_str()),
+    ];
+    let other_account = tr_with("sign_out.other_account", &accounts);
+    confirm_with(
+        state,
+        Reset::SignOut(Some(change.typed)),
+        Some(other_account),
+        window,
+        cx,
+    );
 }
 
 fn confirm_with(
     state: &Entity<AppState>,
-    change: Option<ColdStartAccountChange>,
+    reset: Reset,
+    other_account: Option<String>,
     window: &mut Window,
     cx: &mut App,
 ) {
+    let prefix = match reset {
+        Reset::SignOut(_) => "sign_out",
+        Reset::Reconnect => "reconnect",
+    };
     let unavailable = if state.read(cx).mode.demo {
-        Some("sign_out.demo")
+        Some("demo")
     } else if custom_session(std::env::args()) {
-        Some("sign_out.custom_session")
+        Some("custom_session")
     } else {
         None
     };
     if let Some(key) = unavailable {
-        state.update(cx, |state, cx| state.raise_notice(tr(key), None, cx));
+        state.update(cx, |state, cx| {
+            state.raise_notice(tr(&format!("{prefix}.{key}")), None, cx)
+        });
         return;
     }
     let state = crate::loaded_orgs::call_or_shown(cx).unwrap_or_else(|| state.clone());
     let app = [("app", app_base::APP_NAME)];
-    let mut description = tr_with("sign_out.body", &app);
-    if let Some(change) = &change {
-        let accounts = [
-            ("signed_in", change.signed_in.as_str()),
-            ("typed", change.typed.as_str()),
-        ];
-        let other_account = tr_with("sign_out.other_account", &accounts);
+    let mut description = tr_with(&format!("{prefix}.body"), &app);
+    if let Some(other_account) = other_account {
         description = format!("{other_account}\n\n{description}");
     }
     if state.read(cx).in_call() {
-        description = format!("{description}\n\n{}", tr("sign_out.in_call"));
+        description = format!("{description}\n\n{}", tr(&format!("{prefix}.in_call")));
     }
-    let next_email = change.map(|change| change.typed);
     window.open_alert_dialog(cx, move |alert, _, _| {
         let state = state.clone();
-        let next_email = next_email.clone();
+        let reset = reset.clone();
         let cancel = Button::new("sign-out-cancel")
             .label(tr("common.cancel"))
             .on_click(|_, window, cx| window.close_dialog(cx));
-        let sign_out = Button::new("sign-out-confirm")
-            .label(tr("status_menu.sign_out"))
-            .danger()
-            .on_click(move |_, window, cx| {
-                window.close_dialog(cx);
-                start(state.clone(), next_email.clone(), cx);
-            });
+        let confirm = Button::new("sign-out-confirm");
+        let confirm = match reset {
+            Reset::SignOut(_) => confirm.label(tr("status_menu.sign_out")).danger(),
+            Reset::Reconnect => confirm.label(tr("status_menu.reconnect_now")),
+        }
+        .on_click(move |_, window, cx| {
+            window.close_dialog(cx);
+            start(state.clone(), reset.clone(), cx);
+        });
         alert
-            .title(tr("sign_out.title"))
+            .title(tr(&format!("{prefix}.title")))
             .description(description.clone())
-            .footer(DialogFooter::new().child(cancel).child(sign_out))
+            .footer(DialogFooter::new().child(cancel).child(confirm))
             .on_ok(|_, _, _| false)
     });
 }
@@ -162,11 +192,10 @@ fn custom_session(arguments: impl IntoIterator<Item = String>) -> bool {
         .any(|argument| CUSTOM_SESSION_FLAGS.contains(&argument.as_str()))
 }
 
-/// Hangs up a running call and waits for it to end, then restarts into the sign-out. With
-/// `next_email` that is the one of the work account alone, and the next start signs in with it.
-fn start(state: Entity<AppState>, next_email: Option<String>, cx: &mut App) {
+/// Hangs up a running call and waits for it to end before restarting.
+fn start(state: Entity<AppState>, reset: Reset, cx: &mut App) {
     if !state.read(cx).in_call() {
-        restart(&state, next_email.as_deref(), cx);
+        restart(&state, reset, cx);
         return;
     }
     state.update(cx, |state, cx| state.hang_up_all(cx));
@@ -182,22 +211,35 @@ fn start(state: Entity<AppState>, next_email: Option<String>, cx: &mut App) {
             }
             cx.background_executor().timer(HANG_UP_POLL).await;
         }
-        cx.update(|cx| restart(&state, next_email.as_deref(), cx));
+        cx.update(|cx| restart(&state, reset, cx));
     })
     .detach();
 }
 
-fn restart(state: &Entity<AppState>, next_email: Option<&str>, cx: &mut App) {
-    let arguments = match next_email {
-        Some(_) => state.read(cx).context_switch_arguments(false, true),
-        None => app_base::start_flags::current_restart_arguments(),
+fn restart(state: &Entity<AppState>, reset: Reset, cx: &mut App) {
+    let arguments = match reset {
+        Reset::SignOut(Some(_)) => state.read(cx).context_switch_arguments(false, true),
+        _ => app_base::start_flags::current_restart_arguments(),
     };
     let folder = state
         .read(cx)
         .account
         .data_local_dir()
         .ok_or_else(|| std::io::Error::other("no data folder"));
-    let request = folder.and_then(|folder| leave_request(&folder, next_email));
+    let request = folder.and_then(|folder| match reset {
+        Reset::SignOut(next_email) => leave_request(&folder, next_email.as_deref()),
+        Reset::Reconnect => {
+            if folder.join(MARKER_FILE).try_exists()?
+                || folder.join(WORK_SIGN_OUT_FILE).try_exists()?
+            {
+                return Err(std::io::Error::other(tr("reconnect.incomplete")));
+            }
+            let marker = folder.join(RECONNECT_MARKER);
+            let earlier = std::fs::read(&marker).ok();
+            std::fs::write(&marker, b"")?;
+            Ok((marker, earlier))
+        }
+    });
     let result = request.and_then(|(marker, earlier)| {
         let spawned = std::env::current_exe().and_then(|exe| {
             std::process::Command::new(exe)
@@ -481,23 +523,79 @@ fn finish_account_change_with(
     Some("sign_out.given_up")
 }
 
+/// Reconnect keeps both caches and the account context. Only the work profile is reset.
+pub fn finish_reconnect(account: &Account) -> Option<&'static str> {
+    let folder = account.data_local_dir()?;
+    let marker = folder.join(RECONNECT_MARKER);
+    if !marker.is_file()
+        || folder.join(MARKER_FILE).exists()
+        || folder.join(WORK_SIGN_OUT_FILE).exists()
+    {
+        return None;
+    }
+    let attempt = attempts(&std::fs::read_to_string(&marker).unwrap_or_default()).saturating_add(1);
+    if state::account_context::work_profile_is_shared(account.name()) {
+        let _ = std::fs::remove_file(marker);
+        return Some("reconnect.given_up");
+    }
+    let result = work_profiles(account, &folder).and_then(|profiles| {
+        reset_work_profiles(&folder, &profiles)?;
+        #[cfg(windows)]
+        state::account_context::turn_os_sso_off_until_online(account)
+            .map_err(|error| vec![error.to_string()])?;
+        std::fs::remove_file(&marker).map_err(|error| vec![error.to_string()])
+    });
+    let Err(errors) = result else { return None };
+    app_base::diagnostics::record(format!("reconnect: {}", errors.join("; ")));
+    if attempt < MAX_ATTEMPTS && std::fs::write(&marker, attempt.to_string()).is_ok() {
+        return Some("reconnect.incomplete");
+    }
+    let _ = std::fs::remove_file(marker);
+    Some("reconnect.given_up")
+}
+
+fn reset_work_profiles(data_dir: &Path, profiles: &[PathBuf]) -> Result<(), Vec<String>> {
+    if profiles.is_empty() {
+        return Err(vec!["no managed sign-in profile found".to_owned()]);
+    }
+    // Require verification even if clearing cookies fails midway or the process exits.
+    std::fs::write(data_dir.join(VERIFY_MARKER), b"").map_err(|error| vec![error.to_string()])?;
+    let errors = remove_all(profiles, Instant::now() + REMOVE_WAIT);
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors
+            .into_iter()
+            .map(|(path, error)| format!("{}: {error}", path.display()))
+            .collect())
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn work_profiles(account: &Account, _data_dir: &Path) -> Result<Vec<PathBuf>, Vec<String>> {
+    let mut running = stop_sign_in_browsers(account, WORK_ALONE);
+    running.extend(
+        stop_leftover_profile_browsers(account, WORK_ALONE)
+            .into_iter()
+            .map(|(path, error)| format!("{}: {error}", path.display())),
+    );
+    if !running.is_empty() {
+        return Err(running);
+    }
+    Ok(browser_profiles(account, WORK_ALONE))
+}
+
+#[cfg(windows)]
+fn work_profiles(_account: &Account, data_dir: &Path) -> Result<Vec<PathBuf>, Vec<String>> {
+    Ok(vec![data_dir.join(WEBVIEW_FOLDERS[0])])
+}
+
 /// Removes the session and the files of the work context. Returns what could not be removed.
 fn remove_work_account(account: &Account, data_dir: &Path) -> Vec<String> {
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    let profiles = {
-        let mut running = stop_sign_in_browsers(account, WORK_ALONE);
-        running.extend(
-            stop_leftover_profile_browsers(account, WORK_ALONE)
-                .into_iter()
-                .map(|(path, error)| format!("{}: {error}", path.display())),
-        );
-        if !running.is_empty() {
-            return running;
-        }
-        browser_profiles(account, WORK_ALONE)
+    let profiles = match work_profiles(account, data_dir) {
+        Ok(profiles) => profiles,
+        Err(errors) => return errors,
     };
-    #[cfg(windows)]
-    let profiles = [data_dir.join(WEBVIEW_FOLDERS[0])];
     let deadline = Instant::now() + REMOVE_WAIT;
     remove_work_files(&profiles, data_dir, deadline, || {
         #[cfg(windows)]
@@ -1018,6 +1116,48 @@ mod tests {
         leftover_profiles, parse_marker, remove, split_outside_data_dir, successor_session_present,
     };
     use std::path::PathBuf;
+
+    #[test]
+    fn reconnect_clears_only_the_work_profile_and_requires_verification() {
+        let root = tempfile::tempdir().unwrap();
+        let data = root.path();
+        let retained = [
+            "cache.sqlite3",
+            "cache-org.sqlite3-wal",
+            "cache-personal.sqlite3",
+            "account-context.json",
+            "orgs.json",
+            "images",
+            "banners",
+        ];
+        for name in retained {
+            std::fs::write(data.join(name), b"keep").unwrap();
+        }
+        let profile = data.join("webview");
+        std::fs::create_dir(&profile).unwrap();
+        std::fs::write(profile.join("cookies"), b"session").unwrap();
+        super::reset_work_profiles(data, std::slice::from_ref(&profile)).unwrap();
+        assert!(!profile.exists());
+        assert!(data.join(super::VERIFY_MARKER).is_file());
+        for name in retained {
+            assert_eq!(std::fs::read(data.join(name)).unwrap(), b"keep");
+        }
+        for marker in [super::VERIFY_MARKER, super::RECONNECT_MARKER] {
+            assert!(super::is_work_entry(marker));
+            assert!(super::is_account_entry(marker));
+        }
+    }
+
+    #[test]
+    fn reconnect_keeps_the_profile_if_verification_cannot_be_armed() {
+        let root = tempfile::tempdir().unwrap();
+        let data = root.path();
+        let profile = data.join("webview");
+        std::fs::create_dir(&profile).unwrap();
+        std::fs::create_dir(data.join(super::VERIFY_MARKER)).unwrap();
+        assert!(super::reset_work_profiles(data, std::slice::from_ref(&profile)).is_err());
+        assert!(profile.exists());
+    }
 
     #[test]
     fn counts_the_starts_that_tried() {

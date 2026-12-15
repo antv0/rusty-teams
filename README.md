@@ -12,7 +12,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea043)](LICENSE)
 [![Discord](https://img.shields.io/badge/chat-Discord-5865f2?logo=discord&logoColor=white)](https://discord.gg/SPQQp3DCH)
 
-[Install](#install) · [Features](#features) · [How it works](#how-it-works) · [Roadmap](ROADMAP.md) · [Discord](https://discord.gg/SPQQp3DCH)
+[Fork patches](#fork-patches) · [Install](#install) · [Features](#features) · [How it works](#how-it-works) · [Roadmap](ROADMAP.md) · [Discord](https://discord.gg/SPQQp3DCH)
 
 <a href="https://youtu.be/TbThfI_MqEI"><img src="site/assets/img/promo-youtube.jpg" alt="Rusty Teams product tour on YouTube" width="800"></a>
 
@@ -21,7 +21,24 @@
 > [!NOTE]
 > Unofficial, not affiliated with Microsoft. It uses the same web APIs as the Teams web app, which can change at any time.
 
+## Fork patches
+
+This fork tracks [upstream Rusty Teams v0.12.0](https://github.com/danieldaeschle/rusty-teams/releases/tag/v0.12.0).
+
+| Patch | What's different |
+|---|---|
+| Nix | Linux `rusty-teams` command and a dev shell with rustfmt and Clippy |
+| Connection recovery | Sign in again from the work account menu; keep chats, drafts and settings |
+| Light theme | Warmer light palette and Teams-style initials avatars |
+| Markdown composer | Editable Markdown by default, with a formatting toolbar and preview |
+
+Use `nix run .` to launch this checkout or `nix develop` to enter the dev shell.
+To try the light theme and Markdown composer without signing in, run
+`cargo run -p app -- --demo-light`.
+
 ## Install
+
+The installers below provide upstream builds. Build from this checkout for the fork patches.
 
 ```sh
 # Linux and macOS (recommended)
@@ -61,7 +78,8 @@ A nightly updates to newer nightlies and then to the next release. Homebrew inst
 
 - Send, edit, delete, react, quote-reply, forward, save, pin, @mentions
 - Images, files, link previews, GIFs, stickers, Adaptive Cards
-- Rich text with Markdown shortcuts, emoji picker, `:thumbsup:`-style shortcodes
+- New messages default to editable Markdown with a preview. Turn Markdown off in chat settings to use rich text for new messages.
+- Emoji picker and `:thumbsup:`-style shortcodes
 - Scheduled send (`Ctrl+Shift+Enter`), drafts survive a restart
 - Teams keyboard shortcuts, `Ctrl+.` lists them all
 

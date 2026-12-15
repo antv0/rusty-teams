@@ -159,7 +159,7 @@ impl Composer {
     }
 
     fn storable_draft(&self, cx: &App) -> Option<Outgoing> {
-        let mut outgoing = self.compose(cx);
+        let mut outgoing = self.compose_source(cx);
         outgoing.files.clear();
         (!outgoing.draft.is_blank()
             || !outgoing.images.is_empty()

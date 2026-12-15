@@ -354,8 +354,8 @@ settings:
     message_actions: "마우스 오른쪽 단추를 클릭할 때 메시지 작업 표시"
     muted_section: "음소거된 항목을 자신의 섹션에 표시"
     enter_to: "메시지를 작성할 때 Enter 키를 눌러"
-    markdown: "Markdown을 사용하여 메시지 서식 지정"
-    markdown_detail: "Markdown 언어를 사용하여 메시지의 구조와 모양을 정의합니다. 메시지를 보내면 서식이 적용됩니다. 이 기능을 켜면 서식 옵션 메뉴가 표시되지 않습니다."
+    markdown: "Markdown으로 메시지 작성"
+    markdown_detail: "Markdown으로 작성하고 보내기 전에 미리 보기에서 서식을 확인하세요. 서식 메뉴를 사용하면 초안에 Markdown 구문이 삽입됩니다."
     density_detail: "채팅을 압축하고 더 많은 메시지 보기"
     enter_detail: "메시지 서식이 활성 상태일 때는 이 설정이 적용되지 않습니다."
     message_actions_detail: "메시지를 가리킬 때가 아니라 마우스 오른쪽 단추로 클릭할 때 반응 및 추가 옵션이 표시됩니다."
@@ -1788,6 +1788,7 @@ proposal:
   revision_unheard: "%{agent}이(가) 연결되어 있지 않습니다: %{feedback}"
   write_myself: "직접 작성"
 composer:
+  hide_preview: "미리 보기 숨기기"
   emoji_gifs_stickers: "이모지, GIF, 스티커."
   placeholder: "메시지 입력"
   message_to: "%{name}에게 메시지를 입력하세요."

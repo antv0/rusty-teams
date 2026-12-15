@@ -79,6 +79,7 @@ const SINGLE_INSTANCE_NAME: &str = "rusty-teams";
 #[derive(Default)]
 struct Arguments {
     demo: bool,
+    demo_light: bool,
     /// Demo fixtures without work-only Teams/channel chrome (ADR 0031).
     demo_personal: bool,
     /// Live personal Teams Free path (`teams.live.com`).
@@ -120,6 +121,14 @@ fn parse_arguments(input: impl IntoIterator<Item = String>) -> Result<Arguments,
                 arguments.account = Some(input.next().unwrap_or_default())
             }
             diagnostics::DEBUG_LOG_FLAG => {}
+            "--demo-light" => {
+                arguments.demo = true;
+                arguments.demo_light = true;
+                arguments.composer_text.get_or_insert_with(|| {
+                    "## Release notes\n\nA **Markdown** draft stays editable as source.\n\n- Open Preview to check the formatting.\n- Use Format to insert Markdown."
+                        .to_owned()
+                });
+            }
             "--read-only" => arguments.read_only = true,
             "--switcher" => {
                 arguments.switcher_query.get_or_insert_with(String::new);
@@ -401,6 +410,9 @@ fn main() {
             .detach();
             theme::load_fonts(cx);
             active_appearance::install(&store, cx);
+            if arguments.demo_light {
+                active_appearance::set_theme(appearance::ThemeChoice::Light, &store, cx);
+            }
             active_appearance::watch_theme_files(cx);
             #[cfg(target_os = "linux")]
             if !mode.demo {
@@ -424,6 +436,9 @@ fn main() {
             let guests = session.guests();
             let state = cx.new(|_| {
                 let mut state = AppState::new(store, mode);
+                if arguments.demo_light {
+                    state.markdown_mode = true;
+                }
                 state.start_on_channels = arguments.channels_tab;
                 events = session.connect(&mut state);
                 state
@@ -544,6 +559,22 @@ mod tests {
             parse(&["--account"]).expect("parsed").account.as_deref(),
             Some("")
         );
+    }
+
+    #[test]
+    fn demo_light_defaults_to_a_sample_unless_given_text() {
+        let sample = parse(&["--demo-light"]).unwrap();
+        assert!(sample.demo && sample.demo_light);
+        assert!(sample.composer_text.unwrap().contains("**Markdown**"));
+        for flags in [
+            ["--demo-light", "--type", "custom"],
+            ["--type", "custom", "--demo-light"],
+        ] {
+            assert_eq!(
+                parse(&flags).unwrap().composer_text.as_deref(),
+                Some("custom")
+            );
+        }
     }
 
     #[test]

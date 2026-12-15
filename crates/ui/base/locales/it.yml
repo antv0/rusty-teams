@@ -354,8 +354,8 @@ settings:
     message_actions: Mostra le azioni sui messaggi con il clic destro
     muted_section: Mostra gli elementi disattivati in una sezione separata
     enter_to: "Quando scrivi un messaggio, premi INVIO per"
-    markdown: Formatta i messaggi con Markdown
-    markdown_detail: "Usa il linguaggio Markdown per definire la struttura e l'aspetto dei messaggi. La formattazione verrà applicata dopo l'invio del messaggio. Quando questa opzione è attiva, il menu delle opzioni di formattazione non è visibile."
+    markdown: "Scrivi messaggi in Markdown"
+    markdown_detail: "Scrivi in Markdown e verifica la formattazione nell’anteprima prima di inviare il messaggio. Il menu di formattazione inserisce Markdown nella bozza."
     density_detail: Compatta le chat per visualizzare più messaggi
     enter_detail: Questa impostazione non si applica quando la formattazione dei messaggi è attiva.
     message_actions_detail: Le reazioni e Altre opzioni vengono visualizzate quando fai clic destro su un messaggio invece che al passaggio del mouse.
@@ -1788,6 +1788,7 @@ proposal:
   revision_unheard: "%{agent} non è connesso: %{feedback}"
   write_myself: "Scrivi tu"
 composer:
+  hide_preview: "Nascondi anteprima"
   emoji_gifs_stickers: "Emoji, GIF e adesivi"
   placeholder: Digita un messaggio
   message_to: "Messaggio per %{name}"

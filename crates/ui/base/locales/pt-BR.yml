@@ -354,8 +354,8 @@ settings:
     message_actions: Mostrar ações da mensagem ao clicar com o botão direito
     muted_section: Mostrar itens silenciados em uma seção própria
     enter_to: "Ao escrever uma mensagem, pressionar Enter para"
-    markdown: Formatar mensagens usando Markdown
-    markdown_detail: "Use a linguagem Markdown para definir a estrutura e a aparência das mensagens. Sua formatação será aplicada quando você enviar a mensagem. Quando isso estiver ativado, o menu de opções de formatação não ficará visível."
+    markdown: "Escrever mensagens em Markdown"
+    markdown_detail: "Escreva em Markdown e confira a formatação na visualização antes de enviar. O menu de formatação insere Markdown no rascunho."
     density_detail: "Compacte seus chats e veja mais mensagens"
     enter_detail: "Essa configuração não se aplica quando a formatação da mensagem está ativa."
     message_actions_detail: "As reações e Mais opções aparecem quando você clica com o botão direito em uma mensagem, e não quando aponta para ela."
@@ -1788,6 +1788,7 @@ proposal:
   revision_unheard: "Sem conexão com %{agent}: %{feedback}"
   write_myself: "Escrever por conta própria"
 composer:
+  hide_preview: "Ocultar visualização"
   emoji_gifs_stickers: "Emojis, GIFs e figurinhas"
   placeholder: "Digite uma mensagem"
   message_to: "Mensagem para %{name}"

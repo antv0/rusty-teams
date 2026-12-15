@@ -67,6 +67,7 @@ impl Composer {
             return None;
         }
         let open = self.plus_menu;
+        let markdown = self.markdown_source(cx);
         let marked = self.importance.is_marked();
         Some(
             div()
@@ -81,9 +82,16 @@ impl Composer {
                 .cursor_pointer()
                 .when(open, |button| button.bg(theme::popup_hover()))
                 .hover(|button| button.bg(theme::popup_hover()))
-                .popup_trigger_tooltip_text(open, tr(PLUS_TITLE))
+                .popup_trigger_tooltip_text(
+                    open,
+                    tr(if markdown {
+                        "card.more_actions"
+                    } else {
+                        PLUS_TITLE
+                    }),
+                )
                 .child(symbol(
-                    "add",
+                    if markdown { "more_horiz" } else { "add" },
                     COMPOSER_ICON_SIZE,
                     if marked {
                         theme::red()
@@ -111,6 +119,10 @@ impl Composer {
             .into_iter()
             .map(|action| self.render_plus_item(action, cx))
             .collect::<Vec<_>>();
+        let secondary = self
+            .markdown_source(cx)
+            .then(|| self.render_rewrite_button(cx))
+            .flatten();
         Some(
             v_flex()
                 .id(PLUS_MENU_TAG)
@@ -130,6 +142,7 @@ impl Composer {
                     this.plus_menu = false;
                     cx.notify();
                 }))
+                .children(secondary)
                 .children(rows)
                 .into_any_element(),
         )

@@ -354,8 +354,8 @@ settings:
     message_actions: Pokazuj akcje wiadomości po kliknięciu prawym przyciskiem
     muted_section: Pokazuj wyciszone elementy we własnej sekcji
     enter_to: "Podczas pisania wiadomości naciśnij Enter, aby"
-    markdown: Formatuj wiadomości za pomocą Markdown
-    markdown_detail: "Używaj języka Markdown do określania struktury i wyglądu wiadomości. Formatowanie zostanie zastosowane po wysłaniu wiadomości. Gdy ta opcja jest włączona, menu opcji formatowania nie jest widoczne."
+    markdown: "Twórz wiadomości w języku Markdown"
+    markdown_detail: "Pisz w języku Markdown i sprawdzaj formatowanie w podglądzie przed wysłaniem. Menu formatowania wstawia znaczniki Markdown do wersji roboczej."
     density_detail: "Zagęść czaty i zobacz więcej wiadomości"
     enter_detail: "To ustawienie nie działa, gdy formatowanie wiadomości jest aktywne."
     message_actions_detail: "Reakcje i Więcej opcji pojawiają się po kliknięciu wiadomości prawym przyciskiem, a nie po wskazaniu jej."
@@ -1788,6 +1788,7 @@ proposal:
   revision_unheard: "%{agent} nie jest połączony: %{feedback}"
   write_myself: "Napisz samodzielnie"
 composer:
+  hide_preview: "Ukryj podgląd"
   emoji_gifs_stickers: "Emoji, GIF-y i naklejki"
   placeholder: Wpisz wiadomość
   message_to: "Wiadomość do: %{name}"

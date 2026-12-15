@@ -326,8 +326,8 @@ settings:
     message_actions: 右クリックでメッセージ アクションを表示する
     muted_section: ミュートした項目を専用のセクションに表示する
     enter_to: "メッセージの入力中に Enter キーを押すと"
-    markdown: Markdown を使ってメッセージを書式設定する
-    markdown_detail: "Markdown 言語を使ってメッセージの構造と外観を指定します。書式はメッセージを送信すると反映されます。オンにすると、書式オプションのメニューは表示されません。"
+    markdown: "Markdown でメッセージを作成する"
+    markdown_detail: "Markdown で記述し、送信前にプレビューで書式を確認できます。書式設定メニューから下書きに Markdown 記法を挿入できます。"
     density_detail: "チャットを詰めて表示し、より多くのメッセージを表示します"
     enter_detail: "メッセージの書式設定がアクティブなときは、この設定は適用されません。"
     message_actions_detail: "メッセージをポイントしたときではなく、右クリックしたときにリアクションと [その他のオプション] を表示します。"
@@ -1683,6 +1683,7 @@ proposal:
   edit: 編集
   discard: 破棄
 composer:
+  hide_preview: "プレビューを非表示"
   emoji_gifs_stickers: "絵文字、GIF、ステッカー"
   placeholder: メッセージを入力
   message_to: "%{name} にメッセージを送信"

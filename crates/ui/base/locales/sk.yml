@@ -354,8 +354,8 @@ settings:
     message_actions: Zobraziť akcie správy po kliknutí pravým tlačidlom
     muted_section: Zobrazovať stíšené položky v samostatnej sekcii
     enter_to: "Pri písaní správy stlačením klávesu Enter"
-    markdown: Formátovať správy pomocou Markdownu
-    markdown_detail: "Pomocou jazyka Markdown môžete určiť štruktúru a vzhľad správ. Formátovanie sa použije po odoslaní správy. Keď je táto možnosť zapnutá, ponuka možností formátovania nebude viditeľná."
+    markdown: "Písať správy v jazyku Markdown"
+    markdown_detail: "Píšte v jazyku Markdown a pred odoslaním skontrolujte formátovanie v ukážke. Ponuka formátovania vloží do konceptu značky Markdown."
     density_detail: "Zmenšiť rozostupy v chatoch a zobraziť viac správ"
     enter_detail: "Toto nastavenie sa nepoužije, keď je aktívne formátovanie správ."
     message_actions_detail: "Reakcie a ponuka Ďalšie možnosti sa zobrazia po kliknutí pravým tlačidlom na správu, nie po presunutí kurzora nad ňu."
@@ -1788,6 +1788,7 @@ proposal:
   revision_unheard: "%{agent} nie je pripojený: %{feedback}"
   write_myself: "Napísať sám"
 composer:
+  hide_preview: "Skryť ukážku"
   emoji_gifs_stickers: "Emoji, GIF-y a nálepky"
   placeholder: Napíšte správu
   message_to: "Správa pre %{name}"

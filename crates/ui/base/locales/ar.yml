@@ -354,8 +354,8 @@ settings:
     message_actions: عرض إجراءات الرسالة عند النقر بزر الماوس الأيمن
     muted_section: عرض العناصر المكتومة في قسم خاص بها
     enter_to: "عند كتابة رسالة، اضغط Enter لـ"
-    markdown: "تنسيق الرسائل باستخدام Markdown"
-    markdown_detail: "استخدم لغة mark-down لتحديد هيكل ومظهر الرسائل. سيصبح تنسيقك ساري المفعول بمجرد إرسال رسالتك. عند تفعيل هذا، لن تكون قائمة خيارات التنسيق مرئية."
+    markdown: "كتابة الرسائل باستخدام Markdown"
+    markdown_detail: "اكتب باستخدام Markdown وتحقق من التنسيق في المعاينة قبل الإرسال. تدرج قائمة التنسيق علامات Markdown في مسودتك."
     density_detail: "اجعل دردشاتك مدمجة وشاهد المزيد من الرسائل"
     enter_detail: "لا ينطبق هذا الإعداد عند تفعيل تنسيق الرسائل."
     message_actions_detail: "تظهر التفاعلات وخيارات أخرى عند النقر بزر الماوس الأيمن على رسالة بدلاً من الإشارة إليها."
@@ -1788,6 +1788,7 @@ proposal:
   revision_unheard: "%{agent} غير متصل: %{feedback}"
   write_myself: "سأكتبه بنفسي"
 composer:
+  hide_preview: "إخفاء المعاينة"
   emoji_gifs_stickers: "الرموز التعبيرية، GIFs، والملصقات"
   placeholder: اكتب رسالة
   message_to: "رسالة إلى %{name}"

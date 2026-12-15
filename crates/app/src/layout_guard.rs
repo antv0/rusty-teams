@@ -196,10 +196,10 @@ pub(crate) mod frames {
     use crate::views::composer::plus_menu::{COMPOSER_PLUS_TAG, PlusAction};
     use crate::views::composer::{
         COMPOSER_ACTIONS_TAG, COMPOSER_BOX_TAG, COMPOSER_FORMAT_BAR_TAG,
-        COMPOSER_FORMAT_DIVIDER_TAG, COMPOSER_FORMAT_TAG, COMPOSER_INPUT_TAG, COMPOSER_SEND_TAG,
-        COMPOSER_STACKED_ACTIONS_TAG, POST_ANNOUNCEMENT_TAG, POST_ANNOUNCEMENT_TOGGLE_TAG,
-        POST_AUDIENCE_TAG, POST_CARD_DIVIDER_TAG, POST_CARD_FOOTER_TAG, POST_CARD_HEADER_TAG,
-        POST_CARD_SEND_TAG, POST_CARD_SUBJECT_TAG,
+        COMPOSER_FORMAT_DIVIDER_TAG, COMPOSER_FORMAT_TAG, COMPOSER_FUN_TAG, COMPOSER_INPUT_TAG,
+        COMPOSER_SEND_TAG, COMPOSER_STACKED_ACTIONS_TAG, POST_ANNOUNCEMENT_TAG,
+        POST_ANNOUNCEMENT_TOGGLE_TAG, POST_AUDIENCE_TAG, POST_CARD_DIVIDER_TAG,
+        POST_CARD_FOOTER_TAG, POST_CARD_HEADER_TAG, POST_CARD_SEND_TAG, POST_CARD_SUBJECT_TAG,
     };
     use crate::views::conversation::{
         CHANNEL_DETAILS_BUTTON, CHANNEL_DETAILS_PEOPLE_TAG, CHANNEL_DETAILS_PINNED_TAG,
@@ -255,6 +255,7 @@ pub(crate) mod frames {
         COUNT_BADGE, RAIL_BADGE, badge_ink_centre, badge_pill, badge_selector, badge_text_origin,
         badge_text_selector, count_badge,
     };
+    use app_composer::views::fun_picker::FUN_PICKER_TAG;
     use gpui_kit::component::fluent::{
         BUTTON_ICON_GAP_SMALL, DROPDOWN_OFFSET, MENU_ICON_LABEL_GAP, MENU_LIST_PADDING,
         OPTION_CHECK_GAP, OPTION_CHECK_INSET,
@@ -5939,6 +5940,21 @@ pub(crate) mod frames {
             f32::from(send.top() - composer.top()),
             f32::from(composer.bottom() - send.bottom()),
         ]
+    }
+
+    #[gpui_kit::test]
+    fn markdown_composer_opens_emoji_picker_from_chat_box(cx: &mut TestAppContext) {
+        let (handle, state) = mount(cx);
+        let mut visual = VisualTestContext::from_window(handle, cx);
+        visual.simulate_resize(size(px(1280.), px(800.)));
+        visual.update(|_, cx| assert!(state.read(cx).markdown_mode));
+        collect(&mut visual, Some(COMPOSER_FUN_TAG));
+        let composer = visual.debug_bounds(COMPOSER_BOX_TAG).expect("chat box");
+        let emoji = visual.debug_bounds(COMPOSER_FUN_TAG).expect("emoji button");
+        assert!(contains(composer, emoji));
+
+        visual.simulate_click(emoji.center(), Default::default());
+        collect(&mut visual, Some(FUN_PICKER_TAG));
     }
 
     #[gpui_kit::test]

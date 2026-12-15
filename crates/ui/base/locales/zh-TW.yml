@@ -354,8 +354,8 @@ settings:
     message_actions: 按右鍵時顯示訊息動作
     muted_section: 在獨立區段顯示已靜音的項目
     enter_to: "撰寫訊息時，按下 Enter 鍵"
-    markdown: 使用 Markdown 格式化訊息
-    markdown_detail: "使用 Markdown 語法定義訊息結構與樣式，傳送後即會套用格式。開啟時不會顯示格式設定選項選單。"
+    markdown: "使用 Markdown 撰寫訊息"
+    markdown_detail: "使用 Markdown 撰寫訊息，並在傳送前透過預覽檢查格式。格式設定選單會在草稿中插入 Markdown 語法。"
     density_detail: "精簡顯示聊天內容以容納更多訊息"
     enter_detail: "當訊息格式設定開啟時，不會套用此設定。"
     message_actions_detail: "改在訊息上按右鍵時才顯示心情回應與更多選項，而非游標停駐時顯示。"
@@ -1788,6 +1788,7 @@ proposal:
   revision_unheard: "%{agent} 未連線：%{feedback}"
   write_myself: "我自己寫"
 composer:
+  hide_preview: "隱藏預覽"
   emoji_gifs_stickers: "表情符號、GIF 與貼圖"
   placeholder: 輸入訊息
   message_to: "傳送訊息給 %{name}"

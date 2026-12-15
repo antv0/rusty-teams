@@ -278,8 +278,8 @@ settings:
     message_actions: Mostrar acciones del mensaje con el clic derecho
     muted_section: Mostrar los elementos silenciados en su propia sección
     enter_to: Al escribir un mensaje, pulsa Entrar para
-    markdown: Dar formato a los mensajes con Markdown
-    markdown_detail: Usa el lenguaje Markdown para definir la estructura y el aspecto de los mensajes. El formato se aplica al enviar el mensaje. Si está activado, el menú de opciones de formato no se muestra.
+    markdown: "Redactar mensajes en Markdown"
+    markdown_detail: "Escribe en Markdown y comprueba el formato en la vista previa antes de enviar el mensaje. El menú de formato inserta Markdown en el borrador."
   calls:
     ringtones: Tonos de llamada
 rail:

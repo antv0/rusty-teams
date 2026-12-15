@@ -278,8 +278,8 @@ settings:
     message_actions: Berichtacties tonen bij rechtsklikken
     muted_section: Gedempte items in een eigen sectie tonen
     enter_to: Als je een bericht schrijft, druk op Enter om
-    markdown: Berichten opmaken met Markdown
-    markdown_detail: Gebruik Markdown om de structuur en het uiterlijk van berichten te bepalen. De opmaak geldt zodra je het bericht verzendt. Als dit aan staat, is het menu met opmaakopties niet zichtbaar.
+    markdown: "Berichten opstellen in Markdown"
+    markdown_detail: "Schrijf in Markdown en controleer de opmaak in het voorbeeld voordat je het bericht verstuurt. Het opmaakmenu voegt Markdown toe aan je concept."
   calls:
     ringtones: Beltonen
 rail:

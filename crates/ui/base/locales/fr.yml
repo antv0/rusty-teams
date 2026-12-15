@@ -354,8 +354,8 @@ settings:
     message_actions: Afficher les actions du message au clic droit
     muted_section: Afficher les éléments en sourdine dans leur propre section
     enter_to: Lorsque vous écrivez un message, appuyez sur Entrée pour
-    markdown: Mettre en forme les messages avec Markdown
-    markdown_detail: "Utilisez le langage Markdown pour définir la structure et l'apparence des messages. La mise en forme s'applique lorsque vous envoyez le message. Lorsque cette option est activée, le menu des options de mise en forme n'est pas visible."
+    markdown: "Rédiger les messages en Markdown"
+    markdown_detail: "Écrivez en Markdown et vérifiez la mise en forme dans l’aperçu avant l’envoi. Le menu de mise en forme insère du Markdown dans votre brouillon."
     density_detail: "Compactez vos conversations pour voir plus de messages"
     enter_detail: "Ce paramètre ne s'applique pas lorsque la mise en forme des messages est active."
     message_actions_detail: "Les réactions et les autres options apparaissent lorsque vous faites un clic droit sur un message, et non lorsque vous le survolez."
@@ -1788,6 +1788,7 @@ proposal:
   revision_unheard: "%{agent} n’est pas connecté : %{feedback}"
   write_myself: "Écrire moi-même"
 composer:
+  hide_preview: "Masquer l’aperçu"
   emoji_gifs_stickers: "Emoji, GIF et autocollants"
   placeholder: Écrivez un message
   message_to: "Écrire à %{name}"

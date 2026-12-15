@@ -137,6 +137,7 @@ impl Composer {
                     cx.stop_propagation();
                 })
                 .on_click(cx.listener(|this, _, _, cx| {
+                    this.plus_menu = false;
                     this.rewrite.open = !this.rewrite.open;
                     this.rewrite.adjust_menu = false;
                     cx.notify();

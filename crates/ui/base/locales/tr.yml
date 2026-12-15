@@ -354,8 +354,8 @@ settings:
     message_actions: İleti eylemlerini sağ tıklamada göster
     muted_section: Sessize alınan öğeleri kendi bölümlerinde göster
     enter_to: İleti yazarken Enter tuşuna basınca
-    markdown: İletileri markdown ile biçimlendir
-    markdown_detail: İletilerin yapısını ve görünümünü belirlemek için markdown dilini kullanın. Biçimlendirmeniz iletinizi gönderdiğinizde uygulanır. Bu açıkken biçimlendirme seçenekleri menüsü görünmez.
+    markdown: "İletileri Markdown ile yaz"
+    markdown_detail: "Markdown ile yazın ve göndermeden önce önizlemede biçimlendirmeyi denetleyin. Biçimlendirme menüsü taslağınıza Markdown işaretleri ekler."
     density_detail: Sohbetlerinizi sıkıştırın ve daha fazla ileti görün
     enter_detail: Bu ayar ileti biçimlendirmesi etkinken uygulanmaz.
     message_actions_detail: Tepkiler ve Diğer seçenekler, bir iletinin üzerine geldiğinizde değil sağ tıkladığınızda görünür.
@@ -1788,6 +1788,7 @@ proposal:
   revision_unheard: "%{agent} bağlı değil: %{feedback}"
   write_myself: "Kendim yazacağım"
 composer:
+  hide_preview: "Önizlemeyi gizle"
   emoji_gifs_stickers: Emoji, GIF'ler ve Çıkartmalar
   placeholder: Bir ileti yazın
   message_to: "%{name} için ileti"

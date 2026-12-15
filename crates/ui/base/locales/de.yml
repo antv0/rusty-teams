@@ -354,8 +354,8 @@ settings:
     message_actions: Nachrichtenaktionen per Rechtsklick anzeigen
     muted_section: Stummgeschaltete Einträge in eigenem Abschnitt anzeigen
     enter_to: Beim Schreiben einer Nachricht führt Eingabetaste zu
-    markdown: Nachrichten mit Mark-down formatieren
-    markdown_detail: "Verwenden Sie Mark-down, um Struktur und Darstellung von Nachrichten festzulegen. Die Formatierung gilt nach dem Senden. Ist diese Option aktiv, ist das Formatierungsmenü ausgeblendet."
+    markdown: "Nachrichten in Markdown verfassen"
+    markdown_detail: "Schreiben Sie in Markdown und prüfen Sie die Formatierung vor dem Senden in der Vorschau. Das Formatierungsmenü fügt Markdown in Ihren Entwurf ein."
     density_detail: "Chats verdichten und mehr Nachrichten sehen"
     enter_detail: "Diese Einstellung gilt nicht, wenn die Nachrichtenformatierung aktiv ist."
     message_actions_detail: "Reaktionen und weitere Optionen erscheinen beim Rechtsklick auf eine Nachricht statt beim Zeigen darauf."
@@ -1788,6 +1788,7 @@ proposal:
   revision_unheard: "%{agent} ist nicht verbunden: %{feedback}"
   write_myself: "Selbst schreiben"
 composer:
+  hide_preview: "Vorschau ausblenden"
   emoji_gifs_stickers: "Emoji, GIFs und Sticker"
   placeholder: Nachricht eingeben
   message_to: "Nachricht an %{name}"

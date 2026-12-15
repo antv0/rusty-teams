@@ -121,6 +121,9 @@ impl Composer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.markdown_source(cx) && self.insert_markdown(button, window, cx) {
+            return;
+        }
         if !button.opens_popup() {
             self.format_overflow = false;
         }
@@ -351,7 +354,7 @@ impl Composer {
             window.dispatch_action(Box::new(OpenSwitcher), cx);
             return;
         }
-        self.open_link_editor(window, cx);
+        self.press_format(FormatButton::Link, window, cx);
     }
     pub(super) fn open_link_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let range = self.selection(cx);
@@ -453,7 +456,7 @@ impl Composer {
         let floating = focused
             && self.toolbar_requested(cx)
             && !self.format_bar_open()
-            && !self.app.read(cx).markdown_mode;
+            && !self.markdown_source(cx);
         if self.link_editor.is_none() && !floating {
             return None;
         }
@@ -581,13 +584,18 @@ impl Composer {
         }
     }
     pub(super) fn render_format_bar(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let selection = self.selection(cx);
-        let cell = self.cell_format(window, cx);
-        let state_of = |button| self.button_state(button, &selection, cell.as_ref());
-        let on_press = self.format_press_handler(cx);
-        let fit = self.format_bar_fit();
-        let mut overlay = |button| self.render_format_overlay(button, &fit.overflow, window, cx);
-        let row = format_toolbar::render_format_bar(&fit, &state_of, on_press, &mut overlay);
+        let row = if self.markdown_source(cx) {
+            self.render_markdown_format(cx)
+        } else {
+            let selection = self.selection(cx);
+            let cell = self.cell_format(window, cx);
+            let state_of = |button| self.button_state(button, &selection, cell.as_ref());
+            let on_press = self.format_press_handler(cx);
+            let fit = self.format_bar_fit();
+            let mut overlay =
+                |button| self.render_format_overlay(button, &fit.overflow, window, cx);
+            format_toolbar::render_format_bar(&fit, &state_of, on_press, &mut overlay)
+        };
         v_flex()
             .debug_selector(|| COMPOSER_FORMAT_BAR_TAG.into())
             .w_full()

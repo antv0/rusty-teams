@@ -306,7 +306,7 @@ impl Composer {
                 .update(cx, |state, cx| state.replace(cleaned, window, cx));
             return true;
         }
-        if self.draft.in_code(self.selection(cx).start) {
+        if self.markdown_source(cx) || self.draft.in_code(self.selection(cx).start) {
             return false;
         }
         if let Some(lines) = self.copied_lines(item, &text) {

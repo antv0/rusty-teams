@@ -52,7 +52,7 @@ use gpui_kit::component::{
     v_flex,
 };
 use std::rc::Rc;
-use teams_core::{LineKind, LinkPreview, MarkKind, TableEdit};
+use teams_core::{LineKind, LinkPreview, TableEdit};
 
 fn send_divider() -> Div {
     div()
@@ -401,10 +401,10 @@ impl Render for Composer {
                 })
         });
         let attach = (can_attach && !self.files_refused(cx)).then(|| self.render_attach_button(cx));
-        let markdown_mode = self.app.read(cx).markdown_mode;
+        let markdown_mode = self.markdown_source(cx);
         let post_layout = self.post_layout();
-        let format_open = (self.format_bar_open() || post_layout) && !markdown_mode;
-        let format_toggle = (!markdown_mode && !post_layout).then(|| {
+        let format_open = self.format_bar_open() || post_layout;
+        let format_toggle = (!post_layout).then(|| {
             div()
                 .id("composer-format")
                 .debug_selector(|| COMPOSER_FORMAT_TAG.into())
@@ -444,9 +444,18 @@ impl Render for Composer {
             .gap(px(COMPOSER_BUTTON_INSET))
             .children(format_toggle)
             .children(table_remove)
-            .children(fun)
+            .children(fun.map(|fun| {
+                div()
+                    .debug_selector(|| COMPOSER_FUN_TAG.into())
+                    .flex_none()
+                    .child(fun)
+            }))
             .children(attach)
-            .children(self.render_rewrite_button(cx))
+            .children(
+                (!markdown_mode)
+                    .then(|| self.render_rewrite_button(cx))
+                    .flatten(),
+            )
             .children(self.render_plus_button(cx));
         // Teams gives a code block the full width and keeps the actions right, beside Send.
         let below_code = self
@@ -626,37 +635,37 @@ impl Render for Composer {
             .key_context(COMPOSER_KEY_CONTEXT)
             .on_action(cx.listener(|this, _: &ToggleBold, window, cx| {
                 if this.link_editor.is_none() {
-                    this.toggle_mark(MarkKind::Bold, window, cx);
+                    this.press_format(FormatButton::Bold, window, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &ToggleItalic, window, cx| {
                 if this.link_editor.is_none() {
-                    this.toggle_mark(MarkKind::Italic, window, cx);
+                    this.press_format(FormatButton::Italic, window, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &ToggleUnderline, window, cx| {
                 if this.link_editor.is_none() {
-                    this.toggle_mark(MarkKind::Underline, window, cx);
+                    this.press_format(FormatButton::Underline, window, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &ToggleStrike, window, cx| {
                 if this.link_editor.is_none() {
-                    this.toggle_mark(MarkKind::Strike, window, cx);
+                    this.press_format(FormatButton::Strike, window, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &ToggleSuperscript, window, cx| {
                 if this.link_editor.is_none() {
-                    this.toggle_mark(MarkKind::Superscript, window, cx);
+                    this.press_format(FormatButton::Superscript, window, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &ToggleSubscript, window, cx| {
                 if this.link_editor.is_none() {
-                    this.toggle_mark(MarkKind::Subscript, window, cx);
+                    this.press_format(FormatButton::Subscript, window, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &ToggleCode, window, cx| {
                 if this.link_editor.is_none() {
-                    this.toggle_mark(MarkKind::Code, window, cx);
+                    this.press_format(FormatButton::Code, window, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &EditLink, window, cx| {
@@ -727,11 +736,11 @@ impl Render for Composer {
                 this.set_paragraph_style(Some(3), window, cx)
             }))
             .on_action(cx.listener(|this, _: &ToggleCodeBlock, window, cx| {
-                this.toggle_code_block(window, cx)
+                this.press_format(FormatButton::CodeBlock, window, cx)
             }))
             .on_action(cx.listener(|this, _: &ToggleQuote, window, cx| {
                 if !this.cell_has_focus(window, cx) {
-                    this.toggle_lines(LineKind::Quote, window, cx)
+                    this.press_format(FormatButton::Quote, window, cx)
                 }
             }))
             .capture_action(cx.listener(|this, _: &Undo, window, cx| {
@@ -849,7 +858,7 @@ impl Render for Composer {
                 } else if enter_starts_line(
                     enter_behavior(
                         this.app.read(cx).account_chat_settings().enter_key,
-                        this.format_bar_open() && !this.app.read(cx).markdown_mode,
+                        this.format_bar_open() && !this.markdown_source(cx),
                     ),
                     action.shift,
                     action.secondary,
@@ -1054,6 +1063,7 @@ impl Render for Composer {
                             .children(format_bar)
                             .children(self.render_importance_label(cx))
                             .children(tray)
+                            .children(self.render_markdown_preview(cx))
                             .child(
                                 h_flex()
                                     .w_full()

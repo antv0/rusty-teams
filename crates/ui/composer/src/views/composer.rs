@@ -43,6 +43,7 @@ mod slash;
 mod table;
 
 mod history;
+mod markdown_source;
 mod mentions;
 mod render;
 mod spelling;
@@ -92,6 +93,7 @@ const COMPOSER_ICON_SIZE: f32 = 20.;
 const COMPOSER_BUTTON_SIZE: f32 = 32.;
 const COMPOSER_BUTTON_INSET: f32 = 6.;
 pub const COMPOSER_BOX_TAG: &str = "composer";
+pub const COMPOSER_FUN_TAG: &str = "composer/actions/emoji";
 pub const COMPOSER_ACTIONS_TAG: &str = "composer/actions";
 
 pub const COMPOSER_STACKED_ACTIONS_TAG: &str = "composer/stacked-actions";
@@ -298,6 +300,7 @@ pub struct Composer {
     format_popup: Option<FormatPopup>,
     format_overflow: bool,
     format_bar: HashSet<String>,
+    markdown_preview: bool,
     post_subject: Option<Entity<InputState>>,
     announcement: Option<post::AnnouncementDraft>,
     audience: Option<(String, usize)>,
@@ -454,6 +457,7 @@ impl Composer {
             format_popup: None,
             format_overflow: false,
             format_bar: HashSet::new(),
+            markdown_preview: false,
             post_subject: None,
             announcement: None,
             audience: None,
@@ -589,6 +593,10 @@ impl Composer {
             if converted {
                 return;
             }
+        }
+        // Shortcodes still insert emoji, but leave URLs and smileys as editable source.
+        if self.markdown_source(cx) && typed != Some(':') {
+            return;
         }
         if matches!(typed, Some(' ' | '\n')) && self.convert_link(cursor, window, cx) {
             return;
@@ -804,6 +812,7 @@ impl Composer {
         });
         self.previous_value = draft.text().to_owned();
         self.composed_text = None;
+        self.markdown_preview = false;
         self.draft = draft;
         self.pending_shortcode = None;
         self.code_language_menu = None;
@@ -1287,7 +1296,7 @@ impl Composer {
             self.save_draft_now(cx);
             let image_ids = self.live_image_ids(cx);
             let loading = self.pending_anchors.clone();
-            self.draft_before_edit = Some((self.compose(cx), image_ids, loading));
+            self.draft_before_edit = Some((self.compose_source(cx), image_ids, loading));
         }
         self.restore(&draft, window, cx);
         if draft.edit.as_ref().is_some_and(|edit| edit.post) {
@@ -1344,6 +1353,15 @@ impl Composer {
     }
 
     fn compose(&self, cx: &App) -> Outgoing {
+        self.compose_message(cx, self.app.read(cx).markdown_mode)
+    }
+
+    /// Draft storage and returning from an edit need the source, not the send-time formatting.
+    fn compose_source(&self, cx: &App) -> Outgoing {
+        self.compose_message(cx, false)
+    }
+
+    fn compose_message(&self, cx: &App, render_markdown: bool) -> Outgoing {
         let state = self.input.read(cx);
         let mut draft = self.current_draft(cx);
         let image_spans: Vec<(Range<usize>, u64)> = state
@@ -1396,14 +1414,15 @@ impl Composer {
             None => Some(0..untrimmed.text().len()),
         };
         let attachments_apply = self.editing.is_none();
-        if self.undone_value.as_deref() != Some(state.value().as_ref())
+        if !self.markdown_source(cx)
+            && self.undone_value.as_deref() != Some(state.value().as_ref())
             && let Some((range, glyph)) = emoji::trailing_smiley(draft.text())
             && !draft.in_code(range.end - 1)
         {
             draft.replace(range, glyph);
             draft.take_edits();
         }
-        if self.app.read(cx).markdown_mode
+        if render_markdown
             && let Some(cut) = trimmed_start
             && let Some(placed) = placed_mentions
                 .into_iter()
@@ -1641,7 +1660,7 @@ impl Composer {
         // Replace leftover pictures; file chips stay so a running upload is not dropped.
         // Pending reads stay too: `add_pending` uses the same Reading state for files.
         self.tray.discard_images_except(&[]);
-        let draft = Draft::from_markdown(text);
+        let draft = self.draft_from_text(text, cx);
         self.mention_inputs.clear();
         let content =
             self.with_mention_tokens(InputContent::new(draft.text().to_owned()), &draft, mentions);
@@ -1666,9 +1685,16 @@ impl Composer {
         all_pictures
     }
 
-    /// Markdown in `text` arrives formatted.
+    fn draft_from_text(&self, text: &str, cx: &App) -> Draft {
+        if self.app.read(cx).markdown_mode && self.editing.is_none() {
+            Draft::plain(text)
+        } else {
+            Draft::from_markdown(text)
+        }
+    }
+
     pub fn set_text(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let draft = Draft::from_markdown(text);
+        let draft = self.draft_from_text(text, cx);
         let content = InputContent::new(draft.text().to_owned());
         self.load_draft(draft, content, window, cx);
         self.mention_inputs.clear();
@@ -1679,7 +1705,7 @@ impl Composer {
     }
 
     pub fn unsent(&self, cx: &App) -> Option<Outgoing> {
-        (!self.draft.is_blank() && self.editing.is_none()).then(|| self.compose(cx))
+        (!self.draft.is_blank() && self.editing.is_none()).then(|| self.compose_source(cx))
     }
 
     pub fn is_empty(&self, cx: &App) -> bool {

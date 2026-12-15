@@ -37,7 +37,7 @@ impl ChannelPostOrder {
 }
 
 pub fn stored_markdown_mode(store: &Store) -> bool {
-    store.meta(META_MARKDOWN_MODE).ok().flatten().as_deref() == Some("true")
+    store.meta(META_MARKDOWN_MODE).ok().flatten().as_deref() != Some("false")
 }
 
 pub fn stored_actions_on_right_click(store: &Store) -> bool {
@@ -222,8 +222,10 @@ mod tests {
     }
 
     #[test]
-    fn markdown_mode_is_a_local_setting_that_starts_off() {
+    fn markdown_mode_is_a_local_setting_that_starts_on() {
         let store = Store::open_in_memory().unwrap();
+        assert!(stored_markdown_mode(&store));
+        store.set_meta(META_MARKDOWN_MODE, "false").unwrap();
         assert!(!stored_markdown_mode(&store));
         store.set_meta(META_MARKDOWN_MODE, "true").unwrap();
         assert!(stored_markdown_mode(&store));

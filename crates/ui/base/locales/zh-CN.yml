@@ -354,8 +354,8 @@ settings:
     message_actions: 右键单击时显示消息操作
     muted_section: 在单独的分区中显示已静音的项目
     enter_to: "撰写消息时，按 Enter 键可"
-    markdown: 使用 Markdown 设置消息格式
-    markdown_detail: "使用 Markdown 设置消息的结构和外观。格式将在消息发送后生效。开启此选项后，格式选项菜单会隐藏。"
+    markdown: "使用 Markdown 编写消息"
+    markdown_detail: "使用 Markdown 编写消息，发送前可通过预览检查格式。格式菜单会将 Markdown 语法插入草稿。"
     density_detail: "压缩聊天间距，以便查看更多消息"
     enter_detail: "在撰写框中启用格式设置时，此设置不生效。"
     message_actions_detail: "右键单击消息时才显示表情回应和“更多选项”。鼠标悬停时不再显示。"
@@ -1788,6 +1788,7 @@ proposal:
   revision_unheard: "%{agent} 未连接：%{feedback}"
   write_myself: "我自己写"
 composer:
+  hide_preview: "隐藏预览"
   emoji_gifs_stickers: "表情符号、GIF 和贴纸"
   placeholder: 键入消息
   message_to: "向 %{name} 发送消息"

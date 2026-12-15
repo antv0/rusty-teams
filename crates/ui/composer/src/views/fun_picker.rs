@@ -24,6 +24,7 @@ use crate::remote_image::{RemoteImage, image_source};
 use crate::stickers::{self, Sticker};
 use crate::theme;
 
+pub const FUN_PICKER_TAG: &str = "fun-picker";
 const TAB_KEY: &str = "fun_picker_tab";
 const WIDTH: f32 = 360.;
 const HEIGHT: f32 = 380.;
@@ -758,6 +759,7 @@ impl Render for FunPicker {
             Tab::Sticker => self.render_stickers(cx),
         };
         v_flex()
+            .debug_selector(|| FUN_PICKER_TAG.into())
             .w(px(WIDTH))
             .h(px(HEIGHT))
             .gap(px(8.))

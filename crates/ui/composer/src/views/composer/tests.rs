@@ -3490,6 +3490,70 @@ two https://c.d"
     }
 
     #[gpui_kit::test]
+    fn markdown_shortcuts_wrap_the_selection_and_keep_the_draft_editable(cx: &mut TestAppContext) {
+        let mut typist = markdown_typist(cx);
+        typist.type_text("café");
+        typist.press("secondary-a secondary-b");
+        assert_eq!(typist.value(), "**café**");
+        assert_eq!(typist.outgoing().html(), "<b>café</b>");
+        let composer = typist.composer.clone();
+        let unsent = typist.cx.update(|cx| composer.read(cx).unsent(cx).unwrap());
+        assert_eq!(unsent.draft.text(), "**café**");
+        typist.press("secondary-z");
+        assert_eq!(typist.value(), "café");
+    }
+
+    #[gpui_kit::test]
+    fn markdown_draft_reopens_as_source_after_switching_chats(cx: &mut TestAppContext) {
+        let mut typist = markdown_typist(cx);
+        let composer = typist.composer.clone();
+        let source = "## Notes\n\n- **First**\n- Second";
+        typist.act(|window, cx| {
+            composer.update(cx, |composer, cx| {
+                composer.set_conversation("chat-a", window, cx);
+                composer.set_text(source, window, cx);
+                composer.set_conversation("chat-b", window, cx);
+                composer.set_conversation("chat-a", window, cx);
+            });
+        });
+        assert_eq!(typist.value(), source);
+        assert!(typist.outgoing().html().contains("<b>First</b>"));
+    }
+
+    #[gpui_kit::test]
+    fn markdown_formats_text_alongside_mentions_and_inline_images(cx: &mut TestAppContext) {
+        let mut typist = markdown_typist(cx);
+        let composer = typist.composer.clone();
+        typist.act(|window, cx| {
+            composer.update(cx, |composer, cx| {
+                composer.set_conversation("demo-chat", window, cx);
+                composer.set_text("**Hi** ", window, cx);
+            });
+        });
+        typist.type_text("@Mara");
+        typist.press("tab");
+        paste_image(&mut typist, 2);
+        typist.press("shift-enter");
+        typist.type_text("- *Next step*");
+        let outgoing = typist.outgoing();
+        let (html, mentions) = teams_core::apply_mentions(&outgoing.html(), &outgoing.mentions);
+        assert_eq!(mentions.len(), 1);
+        assert!(
+            html.contains(r#"<b>Hi</b> <at id="0">Mara Lindqvist</at>"#),
+            "{html}"
+        );
+        assert!(
+            html.contains(r#"<img src="../hostedContents/1/$value">"#),
+            "{html}"
+        );
+        assert!(html.contains("<li><i>Next step</i></li>"), "{html}");
+        assert_eq!(
+            typist.value(),
+            "**Hi** @Mara Lindqvist \u{fffc}\n- *Next step*"
+        );
+    }
+
+    #[gpui_kit::test]
     fn markdown_mode_sends_a_typed_code_block(cx: &mut TestAppContext) {
         let mut typist = markdown_typist(cx);
         typist.type_text("```rust");
@@ -4001,6 +4065,8 @@ two https://c.d"
     ) -> (gpui_kit::AnyWindowHandle, gpui_kit::Entity<Composer>) {
         cx.update(gpui_kit::init);
         let store = Arc::new(Store::open_in_memory().unwrap());
+        // The rich editor tests opt out; markdown_typist switches back to source.
+        store.set_meta("compose.markdown_mode", "false").unwrap();
         let mode = Mode {
             demo: true,
             read_only: false,

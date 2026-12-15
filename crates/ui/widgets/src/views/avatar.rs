@@ -32,10 +32,7 @@ fn initials_circle(name: &str, key: &str, size: f32, pending: bool, text_ratio: 
     let (background, foreground) = if pending {
         (theme::surface_raised(), theme::text_muted())
     } else {
-        (
-            theme::avatar_color(theme::palette_index(key)),
-            theme::white(),
-        )
+        theme::avatar_initials_colors(theme::palette_index(key))
     };
     div()
         .size(px(size))
@@ -364,6 +361,7 @@ pub fn spec_avatar(directory: &Directory, spec: &AvatarSpec, size: f32, ring: Hs
 }
 
 pub fn square_avatar(name: &str, key: &str, size: f32, radius: f32) -> Div {
+    let (background, foreground) = theme::avatar_initials_colors(theme::palette_index(key));
     div()
         .size(px(size))
         .flex_none()
@@ -371,8 +369,8 @@ pub fn square_avatar(name: &str, key: &str, size: f32, radius: f32) -> Div {
         .items_center()
         .justify_center()
         .rounded(px(radius))
-        .bg(theme::avatar_color(theme::palette_index(key)))
-        .text_color(theme::white())
+        .bg(background)
+        .text_color(foreground)
         .text_size(px((size * 0.4).round()))
         .font_weight(FontWeight::SEMIBOLD)
         .child(format::team_initials(name))

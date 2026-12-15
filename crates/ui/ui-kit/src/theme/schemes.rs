@@ -91,6 +91,19 @@ pub struct Palette {
     pub table_header: u32,
 }
 
+impl Palette {
+    pub(super) fn avatar_initials_colors(&self, index: usize) -> (u32, u32) {
+        if self.shade == Shade::Light {
+            TEAMS_LIGHT_AVATAR_INITIALS[index % TEAMS_LIGHT_AVATAR_INITIALS.len()]
+        } else {
+            (
+                self.avatar_palette[index % self.avatar_palette.len()],
+                super::WHITE,
+            )
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct ColorScheme {
     pub id: &'static str,
@@ -120,6 +133,16 @@ impl ColorScheme {
 }
 
 const AVATAR_PALETTE: [u32; 6] = [0x9a4a22, 0x44606e, 0x8a3434, 0x4f6a3c, 0x6a4f7a, 0x2f6b63];
+
+// Teams web light avatar tokens (Background2, Foreground2), in our existing hue order.
+const TEAMS_LIGHT_AVATAR_INITIALS: [(u32, u32); AVATAR_PALETTE.len()] = [
+    (0xefc4ad, 0x712d09), // Pumpkin
+    (0x94c8d4, 0x00333f), // Steel
+    (0xf1bbbc, 0x751d1f), // Red
+    (0xbdd99b, 0x294903), // Forest
+    (0xc6b1de, 0x341a51), // Purple
+    (0x9bd9db, 0x02494c), // Teal
+];
 
 pub(super) const DARK_BASE: Palette = Palette {
     shade: Shade::Dark,
@@ -237,44 +260,44 @@ pub const RUSTY_TEAMS: ColorScheme = ColorScheme {
         ..DARK_BASE
     },
     light: Palette {
-        background: 0xe9e9eb,
-        surface: 0xf4f4f5,
-        surface_raised: 0xffffff,
-        row_hover: 0xfafafa,
-        popup: 0xffffff,
-        popup_hover: 0xf1f1f2,
-        popup_nested: 0xffffff,
-        popup_nested_hover: 0xebebed,
-        reply_surface: 0xf9f9fa,
-        border: 0xe2e2e5,
-        border_strong: 0xd0d0d4,
-        foreground: 0x18181b,
-        text_strong: 0x27272a,
-        text_soft: 0x3f3f46,
-        text_muted: 0x5f5f66,
-        text_faint: 0x6e6e76,
-        accent: 0xb4501f,
-        accent_text: 0xa84a1d,
-        accent_soft: 0x8f3d17,
-        accent_strong: 0x93421d,
+        background: 0xeee9e2,
+        surface: 0xf8f5ef,
+        surface_raised: 0xfffcf8,
+        row_hover: 0xeee7df,
+        popup: 0xfffcf8,
+        popup_hover: 0xf1eae2,
+        popup_nested: 0xfffdfa,
+        popup_nested_hover: 0xeee7df,
+        reply_surface: 0xfcf9f4,
+        border: 0xe3dbd1,
+        border_strong: 0xcfc3b6,
+        foreground: 0x24211f,
+        text_strong: 0x302b28,
+        text_soft: 0x49413c,
+        text_muted: 0x5e554f,
+        text_faint: 0x625951,
+        accent: 0x994a2c,
+        accent_text: 0x8c4227,
+        accent_soft: 0x7e3922,
+        accent_strong: 0x74341e,
         on_accent: 0xffffff,
-        bubble_own: 0xfae6da,
-        bubble_other: 0xffffff,
-        reaction_on_own: 0xf2cfb9,
-        mention_background: 0xfbebe1,
-        mention_background_own: 0xf2cfb9,
-        own_meta: 0x7a5444,
-        own_read: 0xa84a1d,
-        drop_background: 0xb4501f14,
-        selection: 0xb4501f40,
-        rule_own: 0xecc3a8,
-        badge_muted: 0xd0d0d4,
-        toast_mention: 0xfbebe1,
-        green: 0x16a34a,
+        bubble_own: 0xf1e2d9,
+        bubble_other: 0xfffcf8,
+        reaction_on_own: 0xe9d5c9,
+        mention_background: 0xf4e5da,
+        mention_background_own: 0xead3c6,
+        own_meta: 0x705244,
+        own_read: 0x8c4227,
+        drop_background: 0x994a2c14,
+        selection: 0x994a2c2e,
+        rule_own: 0xd9c0b1,
+        badge_muted: 0xe3dbd1,
+        toast_mention: 0xf4e5da,
+        green: 0x22713f,
         red: 0xc81e1e,
         red_soft: 0xb91c1c,
         red_tint: 0x991b1b,
-        amber: 0xc27c0e,
+        amber: 0x795200,
         close_button_hover: 0xc42b1c,
         close_button_pressed: 0xb5271a,
         ..LIGHT_BASE
@@ -623,6 +646,22 @@ mod tests {
     }
 
     #[test]
+    fn avatar_initials_stay_readable_in_every_palette() {
+        for (scheme, palette) in palettes() {
+            for index in 0..palette.avatar_palette.len() {
+                let (background, foreground) = palette.avatar_initials_colors(index);
+                let ratio = contrast(background, foreground);
+                assert!(
+                    ratio >= 4.5,
+                    "{} {:?} avatar {index}: {ratio:.2}:1",
+                    scheme.id,
+                    palette.shade
+                );
+            }
+        }
+    }
+
+    #[test]
     fn text_stays_readable_on_every_surface_of_every_palette() {
         for (scheme, palette) in palettes() {
             let grounds = [
@@ -674,6 +713,62 @@ mod tests {
                 scheme.id,
                 palette.shade
             );
+        }
+    }
+
+    #[test]
+    fn rusty_light_text_and_state_colors_keep_readable_contrast() {
+        let palette = &RUSTY_TEAMS.light;
+        let checks = [
+            ("faint text on hover", palette.text_faint, palette.row_hover),
+            (
+                "faint text on own mention fill",
+                palette.text_faint,
+                palette.mention_background_own,
+            ),
+            (
+                "link in own bubble",
+                palette.accent_text,
+                palette.bubble_own,
+            ),
+            (
+                "mention in own bubble",
+                palette.accent_soft,
+                palette.mention_background_own,
+            ),
+            (
+                "mention in toast",
+                palette.accent_soft,
+                palette.toast_mention,
+            ),
+            ("own message metadata", palette.own_meta, palette.bubble_own),
+            (
+                "own message read state",
+                palette.own_read,
+                palette.bubble_own,
+            ),
+            (
+                "selected reaction",
+                palette.text_soft,
+                palette.reaction_on_own,
+            ),
+            (
+                "primary control hover",
+                palette.on_accent,
+                palette.accent_text,
+            ),
+            (
+                "primary control pressed",
+                palette.on_accent,
+                palette.accent_strong,
+            ),
+            ("success", palette.green, palette.background),
+            ("warning", palette.amber, palette.background),
+            ("error", palette.red_soft, palette.background),
+        ];
+        for (name, text, ground) in checks {
+            let ratio = contrast(text, ground);
+            assert!(ratio >= 4.5, "Rusty Light {name}: {ratio:.2}:1");
         }
     }
 

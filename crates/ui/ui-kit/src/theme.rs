@@ -440,6 +440,11 @@ pub fn avatar_color(index: usize) -> Hsla {
     color(palette[index % palette.len()])
 }
 
+pub fn avatar_initials_colors(index: usize) -> (Hsla, Hsla) {
+    let (background, foreground) = palette().avatar_initials_colors(index);
+    (color(background), color(foreground))
+}
+
 /// Colour of the calendar at `index` in the calendar list: Outlook (0) takes the
 /// accent, every further calendar the next avatar palette colour.
 pub fn calendar_color(index: usize) -> Hsla {

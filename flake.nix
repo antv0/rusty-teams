@@ -144,6 +144,8 @@
 
           postInstall =
             lib.optionalString isLinux ''
+              # Keep the fork's executable name alongside upstream's desktop command.
+              ln -s teams $out/bin/rusty-teams
               install -Dm644 packaging/linux/rusty-teams.desktop $out/share/applications/rusty-teams.desktop
               mkdir -p $out/share/icons $out/share/metainfo
               cp -R packaging/linux/hicolor $out/share/icons/
@@ -204,6 +206,12 @@
         default = package pkgs { };
       } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
         stableMacIdentity = package pkgs { stableMacIdentity = true; };
+      });
+
+      devShells = forAllSystems (pkgs: {
+        default = (package pkgs { }).overrideAttrs (old: {
+          nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.rustfmt pkgs.clippy ];
+        });
       });
 
       overlays.default =

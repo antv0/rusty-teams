@@ -23,14 +23,18 @@
 
 ## Fork patches
 
-This fork tracks [upstream Rusty Teams v0.12.0](https://github.com/danieldaeschle/rusty-teams/releases/tag/v0.12.0).
+The `fork` branch is based on [upstream Rusty Teams v0.12.0](https://github.com/danieldaeschle/rusty-teams/releases/tag/v0.12.0).
 
-| Patch | What's different |
-|---|---|
-| Nix | Linux `rusty-teams` command and a dev shell with rustfmt and Clippy |
-| Connection recovery | Sign in again from the work account menu; keep chats, drafts and settings |
-| Light theme | Warmer light palette and Teams-style initials avatars |
-| Markdown composer | Editable Markdown by default, with a formatting toolbar and preview |
+- **[Markdown composer](docs/decisions/fork-markdown-first.md).** New messages default to Markdown.
+  Typing, pasting and formatting shortcuts keep the source editable. Enter inside a code fence
+  adds a line. Each draft remembers its editor across chat switches, undo and settings changes.
+  Preview and Send use the same formatting, including mentions and images.
+- **[Connection recovery](docs/decisions/fork-reconnect-from-the-account-menu.md).** If live updates stall,
+  choose **Reconnect now** in the work account menu to sign in again without losing cached chats,
+  drafts or settings.
+- **Light theme.** A warmer palette and Teams-style avatars with initials.
+- **Nix.** Linux installs both `teams` and `rusty-teams`. The development shell includes rustfmt
+  and Clippy. This branch also backports the [upstream Linux build fix](https://github.com/danieldaeschle/rusty-teams/pull/1557).
 
 Use `nix run .` to launch this checkout or `nix develop` to enter the dev shell.
 To try the light theme and Markdown composer without signing in, run
@@ -78,7 +82,7 @@ A nightly updates to newer nightlies and then to the next release. Homebrew inst
 
 - Send, edit, delete, react, quote-reply, forward, save, pin, @mentions
 - Images, files, link previews, GIFs, stickers, Adaptive Cards
-- New messages default to editable Markdown with a preview. Turn Markdown off in chat settings to use rich text for new messages.
+- Turn off **Compose messages in Markdown** in chat settings to start new drafts in rich text. Sent messages open in the rich editor to preserve their formatting.
 - Emoji picker and `:thumbsup:`-style shortcodes
 - Scheduled send (`Ctrl+Shift+Enter`), drafts survive a restart
 - Teams keyboard shortcuts, `Ctrl+.` lists them all

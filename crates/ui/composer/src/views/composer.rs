@@ -69,6 +69,7 @@ use crate::i18n::tr;
 pub use crate::outgoing::{EditPreview, Outgoing, ReplyPreview};
 #[cfg(test)]
 use crate::remote_image::RemoteImage;
+pub use crate::stored_outgoing::DraftMode;
 use crate::theme;
 use crate::typing::OutgoingTyping;
 use format_menus::FormatPopup;
@@ -209,6 +210,7 @@ enum StepKind {
 /// One state of the composer's own undo history: text, tokens, formatting and selection.
 struct HistoryStep {
     draft: Draft,
+    mode: Option<DraftMode>,
     tokens: Vec<(Range<usize>, InlineToken)>,
     selection: Range<usize>,
     /// The table cell last used when the step was made.
@@ -221,6 +223,13 @@ struct LinkEditor {
     field: Entity<InputState>,
     refused: bool,
     _edits: Subscription,
+}
+
+struct SuspendedDraft {
+    outgoing: Outgoing,
+    mode: Option<DraftMode>,
+    image_ids: Vec<u64>,
+    loading: HashMap<u64, usize>,
 }
 
 type DraftDecorations = (
@@ -256,6 +265,8 @@ pub struct Composer {
     undone_value: Option<String>,
     previous_value: String,
     typing: OutgoingTyping,
+    /// Empty composers follow Settings. Once a draft starts, its mode travels with it.
+    pinned_mode: Option<DraftMode>,
     draft: Draft,
     decorations: DraftDecorations,
     spelling: spelling::Spelling,
@@ -286,8 +297,7 @@ pub struct Composer {
     schedule: Option<schedule::SchedulePopover>,
     scheduling: Option<String>,
     scheduling_for: Option<String>,
-    /// With the pictures in it and the places of those still loading.
-    draft_before_edit: Option<(Outgoing, Vec<u64>, HashMap<u64, usize>)>,
+    draft_before_edit: Option<SuspendedDraft>,
     pending_anchors: HashMap<u64, usize>,
     link: ComposeLink,
     fun_picker: Entity<FunPicker>,
@@ -411,12 +421,14 @@ impl Composer {
             undone_value: None,
             previous_value: String::new(),
             typing: OutgoingTyping::default(),
+            pinned_mode: None,
             draft: Draft::default(),
             decorations,
             spelling,
             pending_style: None,
             history: vec![HistoryStep {
                 draft: Draft::default(),
+                mode: None,
                 tokens: Vec::new(),
                 selection: 0..0,
                 cell: None,
@@ -563,8 +575,15 @@ impl Composer {
             && new_end > start
             && value[start..new_end].chars().all(|c| c == OBJECT_MARK);
         let mut kind = step_kind(&previous, &value, input_cursor);
-        let typing = self.pending_style.take();
-        let cursor = self.draft.apply_edit(&value, input_cursor, typing.as_ref());
+        let source = self.markdown_source(cx);
+        let typing = self.pending_style.take().filter(|_| !source);
+        let cursor = if source {
+            // Track emoji and attachment positions without repairing rich block markers.
+            self.draft.apply_inline_edit(&value, input_cursor, None);
+            input_cursor
+        } else {
+            self.draft.apply_edit(&value, input_cursor, typing.as_ref())
+        };
         let edits = self.draft.take_edits();
         self.apply_to_input(edits, cursor..cursor, window, cx);
         if images_only {
@@ -578,14 +597,21 @@ impl Composer {
             kind = StepKind::PastedImage;
         }
         self.record(kind, cx);
+        let typed = emoji::typed_char(&previous, self.draft.text(), cursor);
+        if source {
+            // Shortcodes are an explicit emoji request, except inside literal code.
+            if typed == Some(':') && !self.draft.in_markdown_code(cursor) {
+                self.convert_emoji(typed, cursor, window, cx);
+            }
+            return;
+        }
         if let Some(pasted) = self.pasted_markdown.take()
             && self.convert_paste(&pasted, cursor, window, cx)
         {
             return;
         }
-        let typed = emoji::typed_char(&previous, self.draft.text(), cursor);
         if typed.is_some() {
-            let converted = if self.app.read(cx).markdown_mode {
+            let converted = if self.markdown_edit(cx) {
                 self.close_code_block(cursor, window, cx)
             } else {
                 self.convert_markdown(cursor, window, cx)
@@ -593,10 +619,6 @@ impl Composer {
             if converted {
                 return;
             }
-        }
-        // Shortcodes still insert emoji, but leave URLs and smileys as editable source.
-        if self.markdown_source(cx) && typed != Some(':') {
-            return;
         }
         if matches!(typed, Some(' ' | '\n')) && self.convert_link(cursor, window, cx) {
             return;
@@ -629,7 +651,7 @@ impl Composer {
         true
     }
 
-    /// Enter after a ``` opens a code block in Markdown mode too, so a typed ``` closes it.
+    /// Edits of sent messages still use Teams' rich code blocks.
     fn close_code_block(
         &mut self,
         cursor: usize,
@@ -805,6 +827,17 @@ impl Composer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.load_draft_in_mode(draft, content, None, window, cx);
+    }
+
+    fn load_draft_in_mode(
+        &mut self,
+        draft: Draft,
+        content: InputContent,
+        mode: Option<DraftMode>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let end = draft.text().len();
         self.input.update(cx, |state, cx| {
             state.set_value(content, window, cx);
@@ -813,6 +846,7 @@ impl Composer {
         self.previous_value = draft.text().to_owned();
         self.composed_text = None;
         self.markdown_preview = false;
+        self.pinned_mode = mode;
         self.draft = draft;
         self.pending_shortcode = None;
         self.code_language_menu = None;
@@ -861,6 +895,10 @@ impl Composer {
     }
 
     fn break_line(&mut self, shift: bool, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.markdown_source(cx) {
+            // Leave literal fences and newlines to the text input.
+            return false;
+        }
         let selection = self.selection(cx);
         if !selection.is_empty() {
             return false;
@@ -982,6 +1020,9 @@ impl Composer {
     }
 
     fn indent(&mut self, outdent: bool, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.markdown_source(cx) {
+            return false;
+        }
         let selection = self.selection(cx);
         if !self.draft.indent(selection, outdent) {
             return false;
@@ -1049,7 +1090,7 @@ impl Composer {
     fn update_emoji_matches(&mut self, catalog_changed: bool, cx: &mut Context<Self>) {
         let state = self.input.read(cx);
         let found = emoji::active_query(&state.value(), state.cursor())
-            .filter(|_| !self.draft.in_code(state.cursor()));
+            .filter(|_| !self.in_composer_code(state.cursor(), cx));
         if found.as_ref().map(|(range, _)| range.start) != self.emoji_dismissed_at {
             self.emoji_dismissed_at = None;
         }
@@ -1294,9 +1335,12 @@ impl Composer {
     pub fn begin_edit(&mut self, draft: Outgoing, window: &mut Window, cx: &mut Context<Self>) {
         if self.editing.is_none() {
             self.save_draft_now(cx);
-            let image_ids = self.live_image_ids(cx);
-            let loading = self.pending_anchors.clone();
-            self.draft_before_edit = Some((self.compose_source(cx), image_ids, loading));
+            self.draft_before_edit = Some(SuspendedDraft {
+                outgoing: self.compose_source(cx),
+                mode: self.pinned_mode,
+                image_ids: self.live_image_ids(cx),
+                loading: self.pending_anchors.clone(),
+            });
         }
         self.restore(&draft, window, cx);
         if draft.edit.as_ref().is_some_and(|edit| edit.post) {
@@ -1320,13 +1364,18 @@ impl Composer {
 
     fn restore_draft_before_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.draft_before_edit.take() {
-            Some((outgoing, image_ids, loading)) => {
+            Some(SuspendedDraft {
+                outgoing,
+                mode,
+                image_ids,
+                loading,
+            }) => {
                 let image_ids = image_ids
                     .into_iter()
                     .filter(|id| self.tray.image(*id).is_some())
                     .collect();
                 self.set_post_subject(outgoing.subject.as_deref().unwrap_or_default(), window, cx);
-                self.restore_content(&outgoing, image_ids, window, cx);
+                self.restore_content(&outgoing, mode, image_ids, window, cx);
                 let mut loaded = Vec::new();
                 for (id, anchor) in loading {
                     if self.tray.image(id).is_some() {
@@ -1353,7 +1402,7 @@ impl Composer {
     }
 
     fn compose(&self, cx: &App) -> Outgoing {
-        self.compose_message(cx, self.app.read(cx).markdown_mode)
+        self.compose_message(cx, true)
     }
 
     /// Draft storage and returning from an edit need the source, not the send-time formatting.
@@ -1361,7 +1410,7 @@ impl Composer {
         self.compose_message(cx, false)
     }
 
-    fn compose_message(&self, cx: &App, render_markdown: bool) -> Outgoing {
+    fn compose_message(&self, cx: &App, for_send: bool) -> Outgoing {
         let state = self.input.read(cx);
         let mut draft = self.current_draft(cx);
         let image_spans: Vec<(Range<usize>, u64)> = state
@@ -1393,53 +1442,16 @@ impl Composer {
                 Some((input, start..start + span.range().len()))
             })
             .collect();
-        let mut mentions: Vec<MentionInput> = placed_mentions
+        let mentions: Vec<MentionInput> = placed_mentions
             .iter()
             .filter_map(|(input, range)| input.clone().at_offset(&draft, range.start))
             .collect();
-        let untrimmed = draft;
-        let mut draft = untrimmed.trimmed();
-        // Only blank text is trimmed off, so the first match is the draft itself.
-        let trimmed_start = untrimmed.text().find(draft.text());
-        let typed = match self
-            .edited_text
-            .as_deref()
-            .filter(|_| self.editing.is_some())
-        {
-            Some(sent) if sent == untrimmed.text() => None,
-            Some(sent) => {
-                let (start, _, end) = changed_span(sent, untrimmed.text());
-                Some(start..end)
-            }
-            None => Some(0..untrimmed.text().len()),
+        let (draft, mentions) = if for_send {
+            self.prepare_for_send(draft, placed_mentions, mentions, cx)
+        } else {
+            (draft, mentions)
         };
         let attachments_apply = self.editing.is_none();
-        if !self.markdown_source(cx)
-            && self.undone_value.as_deref() != Some(state.value().as_ref())
-            && let Some((range, glyph)) = emoji::trailing_smiley(draft.text())
-            && !draft.in_code(range.end - 1)
-        {
-            draft.replace(range, glyph);
-            draft.take_edits();
-        }
-        if render_markdown
-            && let Some(cut) = trimmed_start
-            && let Some(placed) = placed_mentions
-                .into_iter()
-                .map(|(input, range)| {
-                    Some((
-                        input,
-                        range.start.checked_sub(cut)?..range.end.checked_sub(cut)?,
-                    ))
-                })
-                .collect::<Option<Vec<_>>>()
-            && let Some(converted) = draft.markdown_with_mentions(
-                &placed,
-                typed.map(|typed| typed.start.saturating_sub(cut)..typed.end.saturating_sub(cut)),
-            )
-        {
-            (draft, mentions) = converted;
-        }
         Outgoing {
             draft,
             subject: self.post_subject_text(cx),
@@ -1464,6 +1476,58 @@ impl Composer {
             importance: self.sendable_importance(cx),
             banner: self.announcement_banner(cx),
         }
+    }
+
+    /// Preview and Send transform a copy. Nothing here runs when saving a draft.
+    fn prepare_for_send(
+        &self,
+        untrimmed: Draft,
+        placed_mentions: Vec<(MentionInput, Range<usize>)>,
+        mentions: Vec<MentionInput>,
+        cx: &App,
+    ) -> (Draft, Vec<MentionInput>) {
+        let mut draft = untrimmed.trimmed();
+        // Only blank text is trimmed off, so the first match is the draft itself.
+        let trimmed_start = untrimmed.text().find(draft.text());
+        let typed = match self
+            .edited_text
+            .as_deref()
+            .filter(|_| self.editing.is_some())
+        {
+            Some(sent) if sent == untrimmed.text() => None,
+            Some(sent) => {
+                let (start, _, end) = changed_span(sent, untrimmed.text());
+                Some(start..end)
+            }
+            None => Some(0..untrimmed.text().len()),
+        };
+        if !self.markdown_source(cx)
+            && self.undone_value.as_deref() != Some(self.input.read(cx).value().as_ref())
+            && let Some((range, glyph)) = emoji::trailing_smiley(draft.text())
+            && !draft.in_code(range.end - 1)
+        {
+            draft.replace(range, glyph);
+            draft.take_edits();
+        }
+        if (self.markdown_source(cx) || self.markdown_edit(cx))
+            && let Some(cut) = trimmed_start
+            && let Some(placed) = placed_mentions
+                .into_iter()
+                .map(|(input, range)| {
+                    Some((
+                        input,
+                        range.start.checked_sub(cut)?..range.end.checked_sub(cut)?,
+                    ))
+                })
+                .collect::<Option<Vec<_>>>()
+            && let Some(converted) = draft.markdown_with_mentions(
+                &placed,
+                typed.map(|typed| typed.start.saturating_sub(cut)..typed.end.saturating_sub(cut)),
+            )
+        {
+            return converted;
+        }
+        (draft, mentions)
     }
 
     /// The draft, or the plain input text while a change is still on its way to the draft.
@@ -1603,18 +1667,36 @@ impl Composer {
     }
 
     pub fn restore(&mut self, outgoing: &Outgoing, window: &mut Window, cx: &mut Context<Self>) {
+        // Older local drafts and restored messages have no mode. Inspect them once,
+        // at import, so a pre-existing rich draft never loses its formatting.
+        let mode = if outgoing.edit.is_some() || !markdown_source::is_source(&outgoing.draft) {
+            DraftMode::Rich
+        } else {
+            self.default_draft_mode(cx)
+        };
+        self.restore_draft(outgoing, mode, window, cx);
+    }
+
+    pub fn restore_draft(
+        &mut self,
+        outgoing: &Outgoing,
+        mode: DraftMode,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let image_ids = if outgoing.edit.is_none() {
             self.cancel_uploads();
             self.tray.restore(&outgoing.images, &outgoing.files)
         } else {
             Vec::new()
         };
-        self.restore_content(outgoing, image_ids, window, cx);
+        self.restore_content(outgoing, Some(mode), image_ids, window, cx);
     }
 
     fn restore_content(
         &mut self,
         outgoing: &Outgoing,
+        mode: Option<DraftMode>,
         image_ids: Vec<u64>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -1629,7 +1711,7 @@ impl Composer {
             }
         }
         let content = self.with_mention_tokens(content, &outgoing.draft, &outgoing.mentions);
-        self.load_draft(outgoing.draft.clone(), content, window, cx);
+        self.load_draft_in_mode(outgoing.draft.clone(), content, mode, window, cx);
         self.reply = outgoing.reply.clone();
         self.editing = outgoing.edit.clone();
         self.edited_text = outgoing.edit.is_some().then(|| text.to_owned());
@@ -1686,7 +1768,7 @@ impl Composer {
     }
 
     fn draft_from_text(&self, text: &str, cx: &App) -> Draft {
-        if self.app.read(cx).markdown_mode && self.editing.is_none() {
+        if self.default_draft_mode(cx) == DraftMode::Markdown && self.editing.is_none() {
             Draft::plain(text)
         } else {
             Draft::from_markdown(text)

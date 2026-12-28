@@ -45,8 +45,17 @@ struct StoredPreview {
     image_height: Option<u32>,
 }
 
+/// A local draft's editing mode. Outbox entries already contain the rendered message.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DraftMode {
+    Markdown,
+    Rich,
+}
+
 #[derive(Serialize, Deserialize)]
 struct Payload {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mode: Option<DraftMode>,
     lines: Vec<DraftLine>,
     #[serde(default)]
     subject: Option<String>,
@@ -67,6 +76,10 @@ pub struct StoredOutgoing {
 }
 
 pub fn encode(outgoing: &Outgoing) -> Option<StoredOutgoing> {
+    encode_with_mode(outgoing, None)
+}
+
+pub fn encode_with_mode(outgoing: &Outgoing, mode: Option<DraftMode>) -> Option<StoredOutgoing> {
     let mut images = Vec::new();
     let mut objects = Vec::new();
     for object in &outgoing.images {
@@ -96,6 +109,7 @@ pub fn encode(outgoing: &Outgoing) -> Option<StoredOutgoing> {
         }
     }
     let payload = serde_json::to_string(&Payload {
+        mode,
         lines: outgoing.draft.to_lines(),
         subject: outgoing.subject.clone(),
         mentions: outgoing.mentions.clone(),
@@ -139,7 +153,15 @@ fn remote_image(kind: RemoteKind, stored: StoredRemote) -> OutgoingImage {
 }
 
 pub fn decode(payload: &str, images: &[AttachmentImage]) -> Option<Outgoing> {
+    decode_with_mode(payload, images).map(|(outgoing, _)| outgoing)
+}
+
+pub fn decode_with_mode(
+    payload: &str,
+    images: &[AttachmentImage],
+) -> Option<(Outgoing, Option<DraftMode>)> {
     let Payload {
+        mode,
         lines,
         subject,
         mentions,
@@ -159,7 +181,7 @@ pub fn decode(payload: &str, images: &[AttachmentImage]) -> Option<Outgoing> {
             StoredObject::Sticker(stored) => Some(remote_image(RemoteKind::Sticker, stored)),
         })
         .collect();
-    Some(Outgoing {
+    let outgoing = Outgoing {
         draft: Draft::from_lines(&lines),
         subject,
         mentions,
@@ -177,7 +199,8 @@ pub fn decode(payload: &str, images: &[AttachmentImage]) -> Option<Outgoing> {
         }),
         importance: MessageImportance::from_stored(importance.as_deref()),
         banner: banner.as_deref().and_then(AnnouncementBanner::parse),
-    })
+    };
+    Some((outgoing, mode))
 }
 
 #[cfg(test)]

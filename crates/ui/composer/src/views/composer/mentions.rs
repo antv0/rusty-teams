@@ -341,7 +341,8 @@ impl Composer {
     pub(super) fn update_mention(&mut self, cx: &mut Context<Self>) {
         let state = self.input.read(cx);
         let tokens: Vec<Range<usize>> = state.tokens().iter().map(|span| span.range()).collect();
-        let found = active_mention(&state.value(), state.cursor(), &tokens);
+        let found = active_mention(&state.value(), state.cursor(), &tokens)
+            .filter(|_| !self.markdown_source(cx) || !self.draft.in_markdown_code(state.cursor()));
         let Some((range, query)) = found else {
             self.close_mention_popup();
             return;

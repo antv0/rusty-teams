@@ -15,6 +15,7 @@ use crate::data::Directory;
 use crate::downloads::{self, DownloadState};
 use crate::format;
 use crate::inline_video;
+use crate::outgoing::local_image_index;
 use crate::remote_image;
 use crate::render::{Block, render_blocks_with_images, render_table, table_images};
 use crate::rows::LocalImage;
@@ -33,8 +34,6 @@ const SAVE_PROGRESS_HEIGHT: f32 = 2.;
 const FILE_PREVIEW_HEIGHT: f32 = FILE_CARD_WIDTH * 9. / 16.;
 const PORTRAIT_PAGE_RATIO: f32 = 1.414;
 const PLAY_BUTTON_SIZE: f32 = 40.;
-const LOCAL_IMAGE_PREFIX: &str = "../hostedContents/";
-const LOCAL_IMAGE_SUFFIX: &str = "/$value";
 
 pub type FileActivate = Rc<dyn Fn(usize, &mut App)>;
 /// Opens the file in the image or text viewer; false when the app has no viewer for it.
@@ -411,14 +410,6 @@ fn file_view(
 enum Placement {
     Remote(usize),
     Local(usize),
-}
-
-fn local_image_index(url: &str) -> Option<usize> {
-    url.strip_prefix(LOCAL_IMAGE_PREFIX)?
-        .strip_suffix(LOCAL_IMAGE_SUFFIX)?
-        .parse::<usize>()
-        .ok()?
-        .checked_sub(1)
 }
 
 fn placement(url: &str, images: &[ImageRef], local_count: usize) -> Option<Placement> {

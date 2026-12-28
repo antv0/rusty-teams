@@ -294,6 +294,10 @@ impl Composer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.markdown_source(cx) {
+            self.markdown_heading(level, window, cx);
+            return;
+        }
         self.close_format_popups();
         if self.cell_has_focus(window, cx) {
             return;

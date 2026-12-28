@@ -342,6 +342,16 @@ mod keys {
             }
         }
 
+        fn open_chat(&mut self, id: &str) {
+            let composer = self.composer.clone();
+            self.act(|window, cx| {
+                composer.update(cx, |composer, cx| {
+                    composer.set_conversation(id, window, cx);
+                    composer.focus(window, cx);
+                })
+            });
+        }
+
         fn value(&mut self) -> String {
             let composer = self.composer.clone();
             self.cx
@@ -3011,23 +3021,13 @@ two https://c.d"
     #[gpui_kit::test]
     fn ctrl_shift_x_opens_the_format_bar_per_conversation(cx: &mut TestAppContext) {
         let mut typist = typist(cx);
-        let composer = typist.composer.clone();
-        let open_chat = |typist: &mut Typist<'_>, id: &'static str| {
-            let composer = composer.clone();
-            typist.act(|window, cx| {
-                composer.update(cx, |composer, cx| {
-                    composer.set_conversation(id, window, cx);
-                    composer.focus(window, cx);
-                })
-            });
-        };
-        open_chat(&mut typist, "chat-one");
+        typist.open_chat("chat-one");
         assert!(!format_bar_open(&mut typist));
         typist.press("ctrl-shift-x");
         assert!(format_bar_open(&mut typist));
-        open_chat(&mut typist, "chat-two");
+        typist.open_chat("chat-two");
         assert!(!format_bar_open(&mut typist));
-        open_chat(&mut typist, "chat-one");
+        typist.open_chat("chat-one");
         assert!(format_bar_open(&mut typist));
         typist.press("ctrl-shift-x");
         assert!(!format_bar_open(&mut typist));
@@ -3490,7 +3490,7 @@ two https://c.d"
     }
 
     #[gpui_kit::test]
-    fn markdown_shortcuts_wrap_the_selection_and_keep_the_draft_editable(cx: &mut TestAppContext) {
+    fn markdown_bold_wraps_and_unwraps_in_separate_undo_steps(cx: &mut TestAppContext) {
         let mut typist = markdown_typist(cx);
         typist.type_text("café");
         typist.press("secondary-a secondary-b");
@@ -3499,25 +3499,168 @@ two https://c.d"
         let composer = typist.composer.clone();
         let unsent = typist.cx.update(|cx| composer.read(cx).unsent(cx).unwrap());
         assert_eq!(unsent.draft.text(), "**café**");
+        typist.press("secondary-b");
+        assert_eq!(typist.value(), "café");
+        typist.press("secondary-z");
+        assert_eq!(typist.value(), "**café**");
         typist.press("secondary-z");
         assert_eq!(typist.value(), "café");
     }
 
     #[gpui_kit::test]
-    fn markdown_draft_reopens_as_source_after_switching_chats(cx: &mut TestAppContext) {
+    fn markdown_heading_shortcuts_change_only_the_current_line_prefix(cx: &mut TestAppContext) {
         let mut typist = markdown_typist(cx);
-        let composer = typist.composer.clone();
-        let source = "## Notes\n\n- **First**\n- Second";
-        typist.act(|window, cx| {
-            composer.update(cx, |composer, cx| {
-                composer.set_conversation("chat-a", window, cx);
-                composer.set_text(source, window, cx);
-                composer.set_conversation("chat-b", window, cx);
-                composer.set_conversation("chat-a", window, cx);
-            });
-        });
+        typist.type_text("Intro");
+        typist.press("shift-enter");
+        typist.type_text("Title");
+        for (key, prefix) in [
+            ("ctrl-alt-1", "# "),
+            ("ctrl-alt-2", "## "),
+            ("ctrl-alt-3", "### "),
+            ("ctrl-alt-p", ""),
+        ] {
+            typist.press(key);
+            assert_eq!(typist.value(), format!("Intro\n{prefix}Title"), "{key}");
+        }
+    }
+
+    #[gpui_kit::test]
+    fn markdown_underline_shortcut_cannot_add_a_rich_mark(cx: &mut TestAppContext) {
+        let mut typist = markdown_typist(cx);
+        typist.type_text("plain");
+        typist.press("secondary-a secondary-u");
+        assert!(typist.draft().marks().is_empty());
+        assert_eq!(typist.outgoing().html(), "plain");
+    }
+
+    #[gpui_kit::test]
+    fn markdown_draft_keeps_source_whitespace_after_switching_chats(cx: &mut TestAppContext) {
+        let mut typist = markdown_typist(cx);
+        typist.open_chat("chat-a");
+        let source = "\n  ## Notes\n\n- **First**\n- Second  \n";
+        typist.act(|window, cx| window.input(source, cx));
+        typist.open_chat("chat-b");
+        assert_eq!(typist.value(), "");
+        typist.open_chat("chat-a");
         assert_eq!(typist.value(), source);
         assert!(typist.outgoing().html().contains("<b>First</b>"));
+    }
+
+    #[gpui_kit::test]
+    fn markdown_setting_applies_to_new_drafts_without_reinterpreting_saved_text(
+        cx: &mut TestAppContext,
+    ) {
+        let mut typist = markdown_typist(cx);
+        let composer = typist.composer.clone();
+        let app = typist.cx.update(|cx| composer.read(cx).app.clone());
+        typist.open_chat("source");
+        typist.type_text("**title**");
+        typist.act(|_, cx| app.update(cx, |state, cx| state.set_markdown_mode(false, cx)));
+        assert_eq!(typist.outgoing().html(), "<b>title</b>");
+        typist.open_chat("rich");
+        typist.type_text("another");
+        typist.open_chat("source");
+        assert_eq!(typist.value(), "**title**");
+        assert_eq!(typist.outgoing().html(), "<b>title</b>");
+        typist.act(|_, cx| app.update(cx, |state, cx| state.set_markdown_mode(true, cx)));
+        typist.open_chat("rich");
+        typist.press("secondary-a secondary-b");
+        assert_eq!(typist.value(), "another");
+        assert_eq!(typist.outgoing().html(), "<b>another</b>");
+    }
+
+    #[gpui_kit::test]
+    fn legacy_rich_draft_keeps_its_mode_after_removing_the_last_mark_and_undoing_a_clear(
+        cx: &mut TestAppContext,
+    ) {
+        let mut typist = markdown_typist(cx);
+        let mut saved = super::outgoing_with("", vec![]);
+        saved.draft = teams_core::Draft::from_markdown("**saved**");
+        let composer = typist.composer.clone();
+        typist.act(|window, cx| {
+            composer.update(cx, |composer, cx| composer.restore(&saved, window, cx))
+        });
+        typist.press("secondary-a secondary-b");
+        assert_eq!(typist.outgoing().html(), "saved");
+        typist.press("secondary-a backspace secondary-z");
+        typist.press("secondary-a secondary-b");
+        assert_eq!(typist.value(), "saved");
+        assert_eq!(typist.outgoing().html(), "<b>saved</b>");
+
+        typist.press("secondary-a backspace");
+        typist.type_text("new");
+        typist.press("secondary-a secondary-b");
+        assert_eq!(typist.value(), "**new**");
+    }
+
+    #[gpui_kit::test]
+    fn markdown_enter_and_shortcodes_inside_code_are_literal(cx: &mut TestAppContext) {
+        let mut typist = markdown_typist(cx);
+        typist.type_text("```txt");
+        typist.press("enter");
+        typist.type_text(":team-wave: :smile: @Mara");
+        typist.press("enter");
+        typist.type_text("```");
+        assert_eq!(typist.value(), "```txt\n:team-wave: :smile: @Mara\n```");
+        let outgoing = typist.outgoing();
+        assert!(outgoing.mentions.is_empty());
+        assert!(
+            outgoing
+                .html()
+                .contains("<code>:team-wave: :smile: @Mara</code>")
+        );
+        typist.press("shift-enter");
+        typist.type_text("`:smile:`");
+        assert!(typist.value().ends_with("`:smile:`"));
+    }
+
+    #[gpui_kit::test]
+    fn markdown_multiple_lines_toggle_quotes_and_keep_indentation(cx: &mut TestAppContext) {
+        let mut typist = markdown_typist(cx);
+        typist.act(|window, cx| window.input("café\n  東京", cx));
+        typist.press("secondary-a ctrl-alt-4");
+        assert_eq!(typist.value(), "> café\n  > 東京");
+        typist.press("ctrl-alt-4");
+        assert_eq!(typist.value(), "café\n  東京");
+    }
+
+    #[gpui_kit::test]
+    fn markdown_inline_shortcuts_wrap_each_nonempty_line(cx: &mut TestAppContext) {
+        let mut typist = markdown_typist(cx);
+        typist.act(|window, cx| window.input("café  \n\n  東京", cx));
+        typist.press("secondary-a secondary-b");
+        assert_eq!(typist.value(), "**café**  \n\n  **東京**");
+        let html = typist.outgoing().html();
+        assert!(
+            html.contains("<b>café</b>") && html.contains("<b>東京</b>"),
+            "{html}"
+        );
+        typist.press("secondary-b");
+        assert_eq!(typist.value(), "café  \n\n  東京");
+    }
+
+    #[gpui_kit::test]
+    fn markdown_source_returns_after_editing_a_rich_message(cx: &mut TestAppContext) {
+        let mut typist = markdown_typist(cx);
+        typist.type_text("  **unsent**  ");
+        let mut edit = super::outgoing_with("sent", vec![]);
+        edit.edit = Some(super::super::EditPreview {
+            message_id: "sent-id".into(),
+            excerpt: edit.text(),
+            scheduled: None,
+            post: false,
+        });
+        let composer = typist.composer.clone();
+        typist.act(|window, cx| {
+            composer.update(cx, |composer, cx| composer.begin_edit(edit, window, cx))
+        });
+        typist.press("secondary-a secondary-b");
+        assert_eq!(typist.value(), "sent");
+        assert_eq!(typist.outgoing().html(), "<b>sent</b>");
+        typist
+            .act(|window, cx| composer.update(cx, |composer, cx| composer.cancel_edit(window, cx)));
+        assert_eq!(typist.value(), "  **unsent**  ");
+        assert_eq!(typist.outgoing().html(), "<b>unsent</b>");
     }
 
     #[gpui_kit::test]
@@ -3554,15 +3697,36 @@ two https://c.d"
     }
 
     #[gpui_kit::test]
-    fn markdown_mode_sends_a_typed_code_block(cx: &mut TestAppContext) {
+    fn markdown_typed_fences_survive_a_chat_switch_and_send_as_code(cx: &mut TestAppContext) {
         let mut typist = markdown_typist(cx);
+        typist.open_chat("chat-a");
         typist.type_text("```rust");
         typist.press("shift-enter");
+        assert_eq!(typist.value(), "```rust\n");
         typist.type_text("let a = 1;");
         typist.press("shift-enter");
         typist.type_text("```");
+        let source = "```rust\nlet a = 1;\n```";
+        assert_eq!(typist.value(), source);
+        typist.open_chat("chat-b");
+        typist.open_chat("chat-a");
+        assert_eq!(typist.value(), source);
         let html = typist.outgoing().html();
+        assert!(html.contains("language-rust"), "{html:?}");
         assert!(html.contains("<code>let a = 1;</code></pre>"), "{html:?}");
+    }
+
+    #[gpui_kit::test]
+    fn markdown_plain_text_paste_stays_source_until_send(cx: &mut TestAppContext) {
+        let mut typist = markdown_typist(cx);
+        let source = "**hi** there";
+        typist
+            .cx
+            .write_to_clipboard(gpui_kit::ClipboardItem::new_string(source.to_owned()));
+        typist.press("secondary-v");
+        assert_eq!(typist.value(), source);
+        assert!(typist.draft().marks().is_empty());
+        assert_eq!(typist.outgoing().html(), "<b>hi</b> there");
     }
 
     #[gpui_kit::test]
@@ -3663,7 +3827,10 @@ two https://c.d"
         typist.press("shift-enter");
         typist.type_text("**a**");
         typist.press("shift-enter");
-        typist.type_text("```**b**");
+        typist.type_text("```");
+        typist.press("shift-enter");
+        typist.type_text("**b**");
+        assert_eq!(typist.value(), "```\n**a**\n```\n**b**");
         let html = typist.outgoing().html();
         assert!(
             html.ends_with("<code>**a**</code></pre><b>b</b>"),

@@ -132,8 +132,8 @@ impl Composer {
         };
         edit.post = true;
         let draft_subject = self.post_subject_text(cx);
-        if let Some((draft, ..)) = &mut self.draft_before_edit {
-            draft.subject = draft.subject.take().or(draft_subject);
+        if let Some(saved) = &mut self.draft_before_edit {
+            saved.outgoing.subject = saved.outgoing.subject.take().or(draft_subject);
         }
         self.begin_post_edit(subject, window, cx);
         cx.notify();

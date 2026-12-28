@@ -121,7 +121,9 @@ impl Composer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.markdown_source(cx) && self.insert_markdown(button, window, cx) {
+        if self.markdown_source(cx) {
+            // A rich-only shortcut (underline, superscript, ...) has no source equivalent.
+            self.insert_markdown(button, window, cx);
             return;
         }
         if !button.opens_popup() {
@@ -350,7 +352,7 @@ impl Composer {
         if self.link_editor.is_some() {
             return;
         }
-        if self.draft.is_blank() && self.selection(cx).is_empty() {
+        if !self.markdown_source(cx) && self.draft.is_blank() && self.selection(cx).is_empty() {
             window.dispatch_action(Box::new(OpenSwitcher), cx);
             return;
         }

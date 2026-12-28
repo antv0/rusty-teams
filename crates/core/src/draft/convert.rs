@@ -340,6 +340,33 @@ fn convert_text(lines: &[MaskedLine]) -> Vec<(usize, ConvertedLine)> {
 }
 
 impl Draft {
+    /// The editor must also recognize an unfinished fence while the user is typing.
+    /// Unlike `markdown_blocks`, this never constructs a formatted draft.
+    pub fn in_markdown_fence(&self, cursor: usize) -> bool {
+        let Some(before) = self.text.get(..cursor) else {
+            return false;
+        };
+        let mut open = false;
+        for line in before.split('\n') {
+            if open {
+                if line.trim() == FENCE {
+                    open = false;
+                }
+            } else if shortcuts::fence_language(line).is_some() {
+                open = true;
+            }
+        }
+        open
+    }
+
+    pub fn in_markdown_code(&self, cursor: usize) -> bool {
+        self.in_markdown_fence(cursor)
+            || self.text.get(..cursor).is_some_and(|before| {
+                let line = before.rsplit('\n').next().unwrap_or_default();
+                line.matches('`').count() % 2 == 1
+            })
+    }
+
     /// The draft with its typed Markdown as formatting. Lines, marks and tables that are
     /// already formatted stay.
     pub fn into_markdown(self) -> Draft {

@@ -26,6 +26,15 @@ pub enum OutgoingImage {
     Remote(RemoteImage),
 }
 
+/// Before upload, Graph URLs count only inline images, starting at one.
+pub fn local_image_index(url: &str) -> Option<usize> {
+    url.strip_prefix("../hostedContents/")?
+        .strip_suffix("/$value")?
+        .parse::<usize>()
+        .ok()?
+        .checked_sub(1)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OutgoingFile {
     pub name: String,

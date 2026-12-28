@@ -5,7 +5,7 @@ use super::HistoryStep;
 use super::StepKind;
 
 use crate::emoji;
-use teams_core::{changed_span, map_offset};
+use teams_core::{LineKind, changed_span, map_offset};
 
 pub(super) fn step_kind(previous: &str, value: &str, cursor: usize) -> StepKind {
     if let Some(typed) = emoji::typed_char(previous, value, cursor).filter(|typed| *typed != '\n') {
@@ -82,12 +82,21 @@ impl Composer {
         }
     }
     pub(super) fn record(&mut self, kind: StepKind, cx: &App) {
+        if self.draft.text().is_empty()
+            && self.draft.lines() == [LineKind::Text]
+            && self.editing.is_none()
+        {
+            self.pinned_mode = None;
+        } else if self.pinned_mode.is_none() {
+            self.pinned_mode = Some(self.default_draft_mode(cx));
+        }
         if !matches!(kind, StepKind::Typing { .. }) {
             self.pending_shortcode = None;
         }
         let state = self.input.read(cx);
         let step = HistoryStep {
             draft: self.draft.clone(),
+            mode: self.pinned_mode,
             tokens: state
                 .tokens()
                 .iter()
@@ -137,6 +146,7 @@ impl Composer {
         self.pending_shortcode = None;
         self.paste_step = None;
         let step = &self.history[target];
+        self.pinned_mode = step.mode;
         let (draft, tokens) = (step.draft.clone(), step.tokens.clone());
         let state = self.input.read(cx);
         let current = state.value();

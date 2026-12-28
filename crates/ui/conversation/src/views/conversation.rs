@@ -61,7 +61,7 @@ use super::add_people_dialog::open_add_people;
 use super::attachments::FileActions;
 use super::avatar::{bot_tile, member_stack, person_avatar};
 use super::channel_tabs::ChannelPane;
-use super::composer::{Composer, ComposerEvent, Outgoing};
+use super::composer::{Composer, ComposerEvent, DraftMode, Outgoing};
 use super::find_panel::{FIND_PANEL_WIDTH, FindPanel};
 use super::group_name::GroupNameSlot;
 use super::message_actions::{Action, DelegateEntry, MessageMenu};
@@ -328,7 +328,7 @@ pub struct ConversationView {
     new_post_open: bool,
     reply_composer: Option<Entity<Composer>>,
     reply_root: Option<String>,
-    reply_drafts: HashMap<String, Outgoing>,
+    reply_drafts: HashMap<String, (Outgoing, DraftMode)>,
     feed_stash: Option<FeedStash>,
     feed_rows_seen: Rc<Cell<usize>>,
     feed_at_top: bool,

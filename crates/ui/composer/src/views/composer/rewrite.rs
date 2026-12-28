@@ -77,6 +77,7 @@ impl Composer {
     fn rewrite_available(&self, cx: &App) -> bool {
         let state = self.app.read(cx);
         self.editing.is_none()
+            && !self.markdown_source(cx)
             && (state.mode.demo || local_writer(cx).is_some() || state.engine.is_some())
             && self
                 .conversation_id
@@ -258,9 +259,10 @@ impl Composer {
         };
         let draft = draft.clone();
         self.close_rewrite();
-        self.load_draft(
+        self.load_draft_in_mode(
             draft.clone(),
             InputContent::new(draft.text().to_owned()),
+            Some(super::DraftMode::Rich),
             window,
             cx,
         );

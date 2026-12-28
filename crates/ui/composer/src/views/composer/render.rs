@@ -401,7 +401,6 @@ impl Render for Composer {
                 })
         });
         let attach = (can_attach && !self.files_refused(cx)).then(|| self.render_attach_button(cx));
-        let markdown_mode = self.markdown_source(cx);
         let post_layout = self.post_layout();
         let format_open = self.format_bar_open() || post_layout;
         let format_toggle = (!post_layout).then(|| {
@@ -451,11 +450,7 @@ impl Render for Composer {
                     .child(fun)
             }))
             .children(attach)
-            .children(
-                (!markdown_mode)
-                    .then(|| self.render_rewrite_button(cx))
-                    .flatten(),
-            )
+            .children(self.render_rewrite_button(cx))
             .children(self.render_plus_button(cx));
         // Teams gives a code block the full width and keeps the actions right, beside Send.
         let below_code = self
@@ -858,7 +853,11 @@ impl Render for Composer {
                 } else if enter_starts_line(
                     enter_behavior(
                         this.app.read(cx).account_chat_settings().enter_key,
-                        this.format_bar_open() && !this.markdown_source(cx),
+                        if this.markdown_source(cx) {
+                            this.draft.in_markdown_fence(this.input.read(cx).cursor())
+                        } else {
+                            this.format_bar_open()
+                        },
                     ),
                     action.shift,
                     action.secondary,

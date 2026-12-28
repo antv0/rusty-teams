@@ -10,7 +10,7 @@ use super::{Composer, Outgoing};
 use crate::i18n::tr;
 use crate::local_previews::load_local_previews;
 use crate::notice::truncated;
-use crate::stored_outgoing::{decode, encode};
+use crate::stored_outgoing::{decode_with_mode, encode_with_mode};
 
 const DRAFT_SAVE_DELAY: Duration = Duration::from_millis(500);
 const DRAFT_PREVIEW_CHARS: usize = 200;
@@ -174,9 +174,10 @@ impl Composer {
 
     fn pending_draft_write(&self, cx: &App) -> Option<(DraftWrite, Option<ImageFingerprint>)> {
         let conversation_id = self.draft_key()?;
-        let stored = self
-            .storable_draft(cx)
-            .and_then(|outgoing| Some((draft_preview(&outgoing), encode(&outgoing)?)));
+        let stored = self.storable_draft(cx).and_then(|outgoing| {
+            let stored = encode_with_mode(&outgoing, Some(self.draft_mode(cx)))?;
+            Some((draft_preview(&outgoing), stored))
+        });
         let Some((preview, stored)) = stored else {
             return Some((DraftWrite::Delete(conversation_id), None));
         };
@@ -275,9 +276,9 @@ impl Composer {
             .draft_key()
             .and_then(|key| store.draft(&key).ok())
             .flatten()
-            .and_then(|record| decode(&record.payload, &record.images));
+            .and_then(|record| decode_with_mode(&record.payload, &record.images));
         match stored {
-            Some(mut outgoing) => {
+            Some((mut outgoing, mode)) => {
                 if let (Some(channel), Some(root), Some(reply)) =
                     (&self.conversation_id, &self.draft_thread, &outgoing.reply)
                     && !store
@@ -286,7 +287,11 @@ impl Composer {
                 {
                     outgoing.reply = None;
                 }
-                self.restore(&outgoing, window, cx);
+                if let Some(mode) = mode {
+                    self.restore_draft(&outgoing, mode, window, cx);
+                } else {
+                    self.restore(&outgoing, window, cx);
+                }
             }
             None => {
                 self.mention_inputs.clear();

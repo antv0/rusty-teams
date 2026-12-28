@@ -25,7 +25,7 @@ impl Composer {
                 if let Some(pending) = self.pending_shortcode.take()
                     && self.input.read(cx).selected_range() == (pending.end..pending.end)
                     && self.input.read(cx).value().as_ref() == self.draft.text()
-                    && !self.draft.in_code(pending.start.saturating_sub(1))
+                    && !self.in_composer_code(pending.start.saturating_sub(1), cx)
                     && self.convert_custom_emoji(pending, window, cx)
                 {
                     self.schedule_draft_save(cx);

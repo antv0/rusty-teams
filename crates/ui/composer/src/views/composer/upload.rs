@@ -122,7 +122,7 @@ impl Composer {
         while !value.is_char_boundary(offset) {
             offset -= 1;
         }
-        if value == self.draft.text() && self.draft.in_code(offset) {
+        if value == self.draft.text() && self.in_composer_code(offset, cx) {
             offset = value.len();
         }
         if let Some(span) = state
@@ -285,11 +285,16 @@ impl Composer {
                 }
                 PasteAction::Image(pasted) => {
                     if let Some(text) = item.text().filter(|text| !text.trim().is_empty()) {
-                        if self.draft.in_code(self.selection(cx).start) || self.in_table(window, cx)
+                        if self.in_composer_code(self.selection(cx).start, cx)
+                            || self.in_table(window, cx)
                         {
                             return false;
                         }
-                        self.paste_rich(text, Some(pasted), window, cx);
+                        if self.markdown_source(cx) {
+                            self.add_pasted_image(pasted, window, cx);
+                        } else {
+                            self.paste_rich(text, Some(pasted), window, cx);
+                        }
                     } else {
                         self.add_pasted_image(pasted, window, cx);
                     }
@@ -314,7 +319,7 @@ impl Composer {
             self.commit(Some(cursor), window, cx);
             return true;
         }
-        if self.in_table(window, cx) || self.app.read(cx).markdown_mode {
+        if self.in_table(window, cx) || self.markdown_edit(cx) {
             return false;
         }
         self.paste_rich(text, None, window, cx);
@@ -342,7 +347,7 @@ impl Composer {
             this.update_in(cx, |this, window, cx| {
                 // Keep structured HTML such as a table with a bitmap preview. For
                 // image-only HTML, prefer the local clipboard image over its URL.
-                let markdown_mode = this.app.read(cx).markdown_mode;
+                let markdown_mode = this.markdown_source(cx) || this.markdown_edit(cx);
                 let pasted = html
                     .as_deref()
                     .filter(|_| !markdown_mode)

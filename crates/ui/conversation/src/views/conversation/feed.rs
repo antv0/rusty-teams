@@ -219,7 +219,7 @@ impl ConversationView {
         let kept = self.reply_drafts.remove(&root_id).filter(|_| changed);
         composer.update(cx, |composer, cx| {
             match &kept {
-                Some(outgoing) => composer.restore(outgoing, window, cx),
+                Some((outgoing, mode)) => composer.restore_draft(outgoing, *mode, window, cx),
                 None if changed => composer.set_text("", window, cx),
                 None => {}
             }
@@ -232,10 +232,10 @@ impl ConversationView {
     }
 
     fn keep_reply_draft(&mut self, root_id: &str, cx: &mut Context<Self>) {
-        let unsent = self
-            .reply_composer
-            .as_ref()
-            .and_then(|composer| composer.read(cx).unsent(cx));
+        let unsent = self.reply_composer.as_ref().and_then(|composer| {
+            let composer = composer.read(cx);
+            Some((composer.unsent(cx)?, composer.draft_mode(cx)))
+        });
         match unsent {
             Some(outgoing) => self.reply_drafts.insert(root_id.to_owned(), outgoing),
             None => self.reply_drafts.remove(root_id),

@@ -358,7 +358,7 @@ settings:
     markdown_detail: "Write in Markdown and use Preview to check your formatting before sending. The formatting menu inserts Markdown into your draft."
     density_detail: "Compact your chats and see more messages"
     enter_detail: "This setting doesn't apply when message formatting is active."
-    message_actions_detail: "Reactions and More options appear when you right click a message instead of when you point at it."
+    message_actions_detail: "React, reply or edit directly in a message. Click … for other actions or right-click for the full menu. Turn this off to show the toolbar on hover."
     read_from_account: "Read from your Teams account"
     read_receipts_detail: "Let people know when you've seen their messages and know when they've seen yours. Close and reopen any chat windows for the setting to take effect in those chats."
   calls:

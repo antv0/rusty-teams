@@ -358,7 +358,7 @@ settings:
     markdown_detail: "Escreva em Markdown e confira a formatação na visualização antes de enviar. O menu de formatação insere Markdown no rascunho."
     density_detail: "Compacte seus chats e veja mais mensagens"
     enter_detail: "Essa configuração não se aplica quando a formatação da mensagem está ativa."
-    message_actions_detail: "As reações e Mais opções aparecem quando você clica com o botão direito em uma mensagem, e não quando aponta para ela."
+    message_actions_detail: "Reaja, responda ou edite diretamente na mensagem. Clique em … para ver outras ações ou clique com o botão direito para abrir o menu completo. Desative esta opção para mostrar a barra de ferramentas ao passar o mouse."
     read_from_account: "Lido da sua conta do Teams"
     read_receipts_detail: "Informe às pessoas quando você viu as mensagens delas e saiba quando elas viram as suas. Feche e reabra as janelas de chat para que a configuração entre em vigor nesses chats."
   calls:

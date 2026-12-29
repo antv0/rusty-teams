@@ -32,6 +32,10 @@ The `fork` branch is based on [upstream Rusty Teams v0.12.0](https://github.com/
 - **[Spell-check language](docs/decisions/fork-spelling-language.md).** Click the language code
   in the message box to switch between English and your preferred language. To set up the
   toggle, add both dictionaries in **Settings > General > Spell check**.
+- **[Inline message actions](docs/decisions/fork-message-actions.md).** React, reply or edit
+  inside a message. Click **…** for other actions or right-click for the full menu.
+  To bring back the hover toolbar, turn off **Show message actions on right click** in
+  **Settings > Chats and channels**.
 - **[Connection recovery](docs/decisions/fork-reconnect-from-the-account-menu.md).** If live updates stall,
   choose **Reconnect now** in the work account menu to sign in again without losing cached chats,
   drafts or settings.

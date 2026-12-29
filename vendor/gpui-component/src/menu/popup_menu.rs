@@ -1087,22 +1087,14 @@ impl PopupMenu {
 
     fn select_down(&mut self, _: &SelectDown, _: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
-        let Some(ix) = self.selected_index else {
-            self.set_selected_index(0, cx);
-            return;
-        };
-
-        if let Some((next_ix, _)) = self
-            .menu_items
-            .iter()
-            .enumerate()
-            .find(|(i, item)| *i > ix && item.is_clickable())
-        {
+        let start = self.selected_index.map_or(0, |ix| ix + 1);
+        let next = self
+            .clickable_menu_items()
+            .find(|(ix, _)| *ix >= start)
+            .or_else(|| self.clickable_menu_items().next());
+        if let Some((next_ix, _)) = next {
             self.set_selected_index(next_ix, cx);
-            return;
         }
-
-        self.set_selected_index(0, cx);
     }
 
     fn select_left(&mut self, _: &SelectLeft, window: &mut Window, cx: &mut Context<Self>) {

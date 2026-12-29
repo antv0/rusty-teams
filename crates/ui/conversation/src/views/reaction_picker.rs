@@ -25,6 +25,7 @@ use crate::rows::{custom_emoji_image, reaction_glyph};
 use crate::theme;
 use crate::views::image_memory::bounded;
 
+pub const PICKER_QUICK_TAG: &str = "reaction-picker/quick";
 const PICKER_QUICK: [&str; 6] = [
     "\u{1F44D}",
     "\u{2764}",
@@ -106,6 +107,7 @@ pub struct ReactionPicker {
     input: Entity<InputState>,
     query: String,
     custom_tab: bool,
+    quick: Vec<String>,
     results: Vec<String>,
     rows: Vec<GridRow>,
     /// Row of each category header, for the category tabs.
@@ -149,6 +151,7 @@ impl ReactionPicker {
             input,
             query: String::new(),
             custom_tab: false,
+            quick: Vec::new(),
             results: Vec::new(),
             rows: Vec::new(),
             category_rows: Vec::new(),
@@ -195,7 +198,18 @@ impl ReactionPicker {
     }
 
     pub fn reset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let store = self.app.read(cx).store.clone();
+        let app = self.app.read(cx);
+        let store = app.store.clone();
+        // The inline button opens directly to the picker. Offer the same
+        // shortcuts, in the same order and skin tone, as right-click.
+        self.quick = if !self.customizing && app.actions_on_right_click {
+            app.quick_reactions()
+        } else {
+            PICKER_QUICK
+                .iter()
+                .map(|glyph| (*glyph).to_owned())
+                .collect()
+        };
         self.skin_tone = teams_core::skin_tone(&store);
         self.tone_menu = None;
         self.recent.update(cx, |recent, cx| {
@@ -259,7 +273,7 @@ impl ReactionPicker {
         rows.extend(grid_cells(self.results.iter().cloned().enumerate()));
         if self.browsing() {
             // The quick reactions take the indices right after the results.
-            let mut next = self.results.len() + PICKER_QUICK.len();
+            let mut next = self.results.len() + self.quick.len();
             for mut category in emoji::categories() {
                 category.glyphs.retain(|glyph| offer.allows(glyph));
                 if category.glyphs.is_empty() {
@@ -602,14 +616,17 @@ impl ReactionPicker {
     }
 
     fn quick_row(&self, cx: &mut Context<Self>) -> Div {
-        let quick = PICKER_QUICK
+        let quick = self
+            .quick
             .iter()
             .enumerate()
-            .map(|(index, glyph)| {
-                self.cell((*glyph).to_owned(), self.results.len() + index, false, cx)
-            })
+            .map(|(index, glyph)| self.cell(glyph.clone(), self.results.len() + index, false, cx))
             .collect::<Vec<_>>();
-        h_flex().gap(px(2.)).children(quick)
+        h_flex()
+            .debug_selector(|| PICKER_QUICK_TAG.into())
+            .flex_wrap()
+            .gap(px(2.))
+            .children(quick)
     }
 
     fn search_row(&self, cx: &mut Context<Self>) -> Div {
@@ -747,7 +764,9 @@ impl Render for ReactionPicker {
             .w(px(PICKER_WIDTH))
             .gap(px(GAP))
             .p(px(8.))
-            .child(self.quick_row(cx))
+            .when(!self.quick.is_empty(), |picker| {
+                picker.child(self.quick_row(cx))
+            })
             .child(self.search_row(cx))
             .children(header)
             .child(self.reaction_grid(list_height, cx))

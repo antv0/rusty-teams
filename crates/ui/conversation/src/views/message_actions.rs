@@ -25,7 +25,8 @@ use crate::theme::{self, ElevatedSurface as _};
 
 pub const MESSAGE_TOOLBAR_TAG: &str = "message-toolbar";
 pub const TOOLBAR_EDIT_TAG: &str = "message-toolbar-edit";
-const BAR_BUTTON: f32 = 30.;
+pub(super) const BAR_BUTTON: f32 = 30.;
+pub(super) const INLINE_BUTTON: f32 = 24.;
 const BAR_PADDING: f32 = 3.;
 const BAR_ICON: f32 = 16.;
 const DELEGATE_ITEM_WIDTH: f32 = 188.;
@@ -102,6 +103,8 @@ pub(super) fn reaction_button(menu: &MessageMenu, glyph: &str, index: usize) -> 
     let (react, done, picked) = (menu.react.clone(), menu.done.clone(), glyph.to_owned());
     let selected = menu.mine.contains(&reaction_glyph(glyph));
     bar_button(element_id(&format!("quick-reaction-{index}"), &menu.key))
+        .role(Role::Button)
+        .aria_label(glyph.to_owned())
         .text_size(px(17.))
         .font_family(theme::EMOJI_FONT_FAMILY)
         .when(selected, |button| button.bg(theme::reaction_on_own()))
@@ -183,6 +186,7 @@ fn picker_popover(
 
 pub(super) fn picker_button(menu: &MessageMenu, cx: &App) -> AnyElement {
     let trigger = Button::new(element_id("add-reaction", &menu.key))
+        .accessibility_label(tr("reactions.choose_emoji"))
         .child(symbol("mood", BAR_ICON, theme::text_soft()))
         .custom(bar_variant(cx))
         .rounded(px(7.))
@@ -192,6 +196,24 @@ pub(super) fn picker_button(menu: &MessageMenu, cx: &App) -> AnyElement {
         "reaction-picker",
         trigger,
         Anchor::TopRight,
+    )
+}
+
+pub(super) fn inline_picker(adder: ReactionAdder, cx: &App) -> AnyElement {
+    let trigger = Button::new(element_id("inline-react", &adder.key))
+        .accessibility_label(tr("reactions.choose_emoji"))
+        .child(symbol("mood", BAR_ICON, theme::text_muted()))
+        .custom(bar_variant(cx))
+        .p_0()
+        .rounded(px(6.))
+        .size(px(INLINE_BUTTON));
+    // The smiley is the leftmost control. Keep the whole strip clickable even
+    // when the picker has to slide up near the bottom of the window.
+    picker_popover(
+        adder,
+        "inline-reaction-picker",
+        trigger,
+        Anchor::RightCenter,
     )
 }
 
@@ -273,18 +295,17 @@ impl MenuActions {
         actions
     }
 
-    /// The right-click menu adds the agent actions as a submenu; the toolbar has its own button for them. Reply is on top,
-    /// except in the toolbar's menu when the bar itself shows Reply.
+    /// Only the floating toolbar has a separate Agents button and replaces Reply with Edit.
     pub fn fill(
         &self,
         popup: PopupMenu,
-        right_click: bool,
+        standalone: bool,
         window: &mut Window,
         cx: &mut Context<PopupMenu>,
     ) -> PopupMenu {
         let mut popup = popup;
         if let Some(reply) = self.reply.clone()
-            && (right_click || self.edit.is_some())
+            && (standalone || self.edit.is_some())
         {
             popup = popup.item(
                 PopupMenuItem::new(tr("message_menu.reply"))
@@ -292,7 +313,7 @@ impl MenuActions {
                     .on_click(move |_, window, cx| reply(window, cx)),
             );
         }
-        if right_click && !self.delegate.is_empty() {
+        if standalone && !self.delegate.is_empty() {
             let (entries, manage_agents) = (self.delegate.clone(), self.manage_agents.clone());
             popup = popup.submenu_with_icon(
                 Some(IconName::Bot.into()),

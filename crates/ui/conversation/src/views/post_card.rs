@@ -10,7 +10,7 @@ use super::avatar::{bot_avatar, person_avatar, with_presence};
 use super::call_card::{CallActions, post_call_card};
 use super::call_notice::notice_line;
 use super::link_preview::{link_preview_card, meeting_join_chip};
-use super::message_actions::{add_reaction_pill, message_toolbar};
+use super::message_actions::add_reaction_pill;
 use super::message_row::{
     BODY_SIZE, RowActions, deleted_tombstone, delivery_note, forwarded_header, has_text,
     on_right_click,
@@ -18,7 +18,6 @@ use super::message_row::{
 use super::profile_card::opens_profile;
 use super::reaction_pills::{PILL_HEIGHT, reaction_pills};
 use super::reaction_proposal_pill::reaction_pill;
-use super::scheduled_toolbar::scheduled_toolbar;
 use super::toolbar_placement::{ToolbarOverflow, placed_toolbar};
 use super::translation_line::translation_line;
 use super::widgets::{icon, symbol};
@@ -218,6 +217,8 @@ fn author_name(index: usize, author: String, profile_user: Option<&str>) -> Stat
     .text_size(px(13.))
     .font_weight(FontWeight::SEMIBOLD)
     .text_color(theme::text())
+    .min_w_0()
+    .truncate()
     .child(author)
 }
 
@@ -275,14 +276,13 @@ fn message_block(
         delivery,
         reply,
         hovered,
-        menu,
-        scheduled_menu,
+        toolbar,
         highlighted,
         translation: translation_actions,
         timeline,
         agent_run,
         reaction_proposal,
-        open_context,
+        inline,
         right_press,
         context_menu,
         ..
@@ -323,6 +323,14 @@ fn message_block(
     .w(px(size))
     .flex_none()
     .child(avatar);
+    let open_context = inline.as_ref().map(|actions| actions.open.clone());
+    let header = h_flex()
+        .min_w_0()
+        .items_center()
+        .justify_between()
+        .gap(px(6.))
+        .child(message_header(row, index, author, profile_user, saved, pinned).min_w_0())
+        .children(inline.map(|actions| actions.render(index, context_menu.is_some(), cx)));
     let layout = match role {
         Role::Root => v_flex()
             .w_full()
@@ -332,14 +340,7 @@ fn message_block(
                     .items_center()
                     .gap(px(AVATAR_GAP))
                     .child(avatar.debug_selector(|| POST_AVATAR_TAG.into()))
-                    .child(message_header(
-                        row,
-                        index,
-                        author,
-                        profile_user,
-                        saved,
-                        pinned,
-                    )),
+                    .child(header.flex_1()),
             )
             .child(details.debug_selector(|| POST_BODY_TAG.into())),
         Role::Reply => h_flex()
@@ -351,14 +352,7 @@ fn message_block(
                     .flex_1()
                     .min_w_0()
                     .gap(px(6.))
-                    .child(message_header(
-                        row,
-                        index,
-                        author,
-                        profile_user,
-                        saved,
-                        pinned,
-                    ))
+                    .child(header)
                     .child(details),
             ),
     };
@@ -377,18 +371,10 @@ fn message_block(
         .map(|block| on_right_click(block, &row.key, right_press, open_context, reply))
         .children(context_menu)
         .child(layout)
-        .when_some(menu, |block, menu| {
+        .when_some(toolbar, |block, toolbar| {
             block.child(placed_toolbar(
-                message_toolbar(menu, cx),
-                timeline.clone(),
-                TOOLBAR_RIGHT_INSET,
-                ToolbarOverflow::Left,
-            ))
-        })
-        .when_some(scheduled_menu, |block, menu| {
-            block.child(placed_toolbar(
-                scheduled_toolbar(menu),
-                timeline.clone(),
+                toolbar,
+                timeline,
                 TOOLBAR_RIGHT_INSET,
                 ToolbarOverflow::Left,
             ))

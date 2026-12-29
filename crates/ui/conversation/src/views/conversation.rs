@@ -65,7 +65,7 @@ use super::composer::{Composer, ComposerEvent, DraftMode, Outgoing};
 use super::find_panel::{FIND_PANEL_WIDTH, FindPanel};
 use super::group_name::GroupNameSlot;
 use super::message_actions::{Action, DelegateEntry, MessageMenu};
-use super::message_context_menu::OpenContextMenu;
+use super::message_context_menu::{MenuAnchor, OpenContextMenu};
 use super::message_row::{
     AVATAR_GAP, AVATAR_SIZE, RightPress, render_message_row, render_skeleton_row,
 };
@@ -334,6 +334,7 @@ pub struct ConversationView {
     feed_at_top: bool,
     last_channel_post_order: ChannelPostOrder,
     last_message_density: MessageDensity,
+    last_inline_actions: bool,
     older_anchor: Option<String>,
     draft: Entity<NewChatDraft>,
     draft_active: bool,
@@ -986,6 +987,7 @@ impl ConversationView {
         });
         let last_channel_post_order = app.read(cx).channel_post_order;
         let last_message_density = app.read(cx).account_chat_settings().message_density;
+        let last_inline_actions = app.read(cx).actions_on_right_click;
         let mut view = ConversationView {
             app,
             pinned: pinned.is_some(),
@@ -1004,6 +1006,7 @@ impl ConversationView {
             feed_at_top: true,
             last_channel_post_order,
             last_message_density,
+            last_inline_actions,
             older_anchor: None,
             draft,
             draft_active: false,
@@ -1111,6 +1114,9 @@ impl ConversationView {
 
     fn on_window_activation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.window_active = window.is_window_active();
+        if !self.window_active {
+            self.close_context_menu(false, cx);
+        }
         self.mark_read(ReadTrigger::Activation, cx);
     }
 
@@ -1249,6 +1255,7 @@ impl ConversationView {
             AppEvent::Downloads => cx.notify(),
             AppEvent::Translation => self.refresh_rows(cx),
             AppEvent::ChatSettings => {
+                self.close_context_menu(false, cx);
                 let order = self.channel_post_order(cx);
                 let order_changed = order != self.last_channel_post_order;
                 self.last_channel_post_order = order;
@@ -1261,8 +1268,12 @@ impl ConversationView {
                     self.rebuild_in_background(cx);
                 }
                 let density = self.app.read(cx).account_chat_settings().message_density;
-                if density != self.last_message_density {
+                let inline_actions = self.app.read(cx).actions_on_right_click;
+                if density != self.last_message_density
+                    || inline_actions != self.last_inline_actions
+                {
                     self.last_message_density = density;
+                    self.last_inline_actions = inline_actions;
                     let len = self.rows.borrow().len();
                     self.scroller
                         .update(cx, |scroller, cx| scroller.remeasure_items(0..len, cx));
@@ -1524,37 +1535,31 @@ impl ConversationView {
         cx.notify();
     }
 
-    fn toolbar_visible(&self, key: &str, cx: &App) -> bool {
-        let row_trigger = (!self.app.read(cx).actions_on_right_click)
-            .then_some(self.hovered_message.as_deref())
-            .flatten();
+    fn message_menu_visible(&self, key: &str, cx: &App) -> bool {
+        if self.app.read(cx).actions_on_right_click {
+            return self
+                .context_menu
+                .as_ref()
+                .is_some_and(|open| open.key == key);
+        }
         self.toolbar_suppressed.as_deref() != Some(key)
             && self
                 .toolbar_pinned
                 .as_deref()
                 .or(self.toolbar_hovered.as_deref())
-                .or(row_trigger)
+                .or(self.hovered_message.as_deref())
                 == Some(key)
-    }
-
-    pub(crate) fn context_menu_for(&self, key: &str) -> Option<OpenContextMenu> {
-        self.context_menu.clone().filter(|open| open.key == key)
     }
 
     fn open_context_menu(
         &mut self,
         key: &str,
-        position: Point<Pixels>,
+        anchor: MenuAnchor,
         selection: Option<String>,
         cx: &mut Context<Self>,
     ) {
         self.context_serial += 1;
-        self.context_menu = Some(OpenContextMenu::new(
-            key,
-            position,
-            self.context_serial,
-            selection,
-        ));
+        self.context_menu = Some(OpenContextMenu::new(key, anchor, selection));
         cx.notify();
     }
 
@@ -1562,8 +1567,11 @@ impl ConversationView {
         let Some(open) = &self.context_menu else {
             return;
         };
-        if from_outside && self.toolbar_pinned.as_deref() == Some(open.key.as_str()) {
-            return;
+        if self.toolbar_pinned.as_deref() == Some(open.key.as_str()) {
+            if from_outside {
+                return;
+            }
+            self.toolbar_pinned = None;
         }
         self.context_menu = None;
         cx.notify();
@@ -1720,6 +1728,21 @@ impl ConversationView {
         });
     }
 
+    fn message_action(
+        view: &WeakEntity<Self>,
+        key: &str,
+        run: fn(&mut Self, &str, &mut Window, &mut Context<Self>),
+    ) -> Action {
+        let (view, key) = (view.clone(), key.to_owned());
+        Rc::new(move |window, cx| {
+            view.update(cx, |this, cx| {
+                this.set_pinned(&key, false, cx);
+                run(this, &key, window, cx)
+            })
+            .ok();
+        })
+    }
+
     fn message_menu(
         &self,
         message: &MessageRow,
@@ -1738,16 +1761,7 @@ impl ConversationView {
             _ => tr("translation.translate"),
         }
         .into();
-        let action = |run: fn(&mut Self, &str, &mut Window, &mut Context<Self>)| -> Action {
-            let (view, key) = (view.clone(), key.to_owned());
-            Rc::new(move |window, cx| {
-                view.update(cx, |this, cx| {
-                    this.set_pinned(&key, false, cx);
-                    run(this, &key, window, cx)
-                })
-                .ok();
-            })
-        };
+        let action = |run| Self::message_action(&view, key, run);
         let react: PickHandler = {
             let (view, key) = (view.clone(), key.to_owned());
             Rc::new(move |glyph, _, cx| {
@@ -1802,9 +1816,7 @@ impl ConversationView {
         MessageMenu {
             key: key.to_owned(),
             react,
-            reply: Some(action(|this, key, window, cx| {
-                this.begin_reply(key, window, cx)
-            })),
+            reply: Some(action(Self::begin_reply)),
             forward: Some(action(|this, key, _, cx| this.forward_message(key, cx))),
             forward_multiple: in_chat
                 .then(|| action(|this, key, _, cx| this.start_forward_selection(key, cx))),
@@ -1821,7 +1833,7 @@ impl ConversationView {
             toggle_follow: post_followed
                 .map(|_| action(|this, key, _, cx| this.toggle_post_follow(key, cx))),
             followed: post_followed.unwrap_or_default(),
-            edit: own.then(|| action(|this, key, window, cx| this.begin_edit(key, window, cx))),
+            edit: own.then(|| action(Self::begin_edit)),
             delete: own.then(|| {
                 action(|this, key, _, cx| {
                     this.delete(key, None, cx);
@@ -2292,6 +2304,7 @@ impl Render for ConversationView {
                     .child(record_bounds(&self.timeline_bounds, timeline_top_inset))
                     .on_scroll_wheel(cx.listener(|this, _, _, cx| {
                         this.close_reaction_details(cx);
+                        this.close_context_menu(false, cx);
                         this.resume_older(cx);
                     }))
                     .child(body)

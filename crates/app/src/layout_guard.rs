@@ -3131,9 +3131,9 @@ pub(crate) mod frames {
             .count();
         assert!(above >= 4, "the level row sits under the microphones");
         assert!(found.is_empty(), "{}", found.join("\n"));
-        // First key: the label. Then Default device, the two microphones,
-        // and past the level row the automatic sensitivity switch.
-        for _ in 0..5 {
+        // Skip the label and level row: Default device, the two microphones,
+        // then the automatic sensitivity switch.
+        for _ in 0..4 {
             call_visual.simulate_keystrokes("down");
         }
         // The pointer resting on the level row does not take the pick away.
@@ -6565,7 +6565,10 @@ pub(crate) mod frames {
 
     /// The `menuitem` node of the open menu with this accessible name. A
     /// switch row is a `menuitemcheckbox`.
-    fn menu_item(window: &mut VisualTestContext, label: &str) -> Option<ElementSnapshot> {
+    pub(crate) fn menu_item(
+        window: &mut VisualTestContext,
+        label: &str,
+    ) -> Option<ElementSnapshot> {
         window.update(|window, cx| {
             window.render_frame(cx);
             gpui_kit::base::test_support::snapshots(window)
@@ -7161,6 +7164,7 @@ pub(crate) mod frames {
         };
         visual.update(|_, cx| {
             state.update(cx, |state, cx| {
+                state.set_actions_on_right_click(false, cx);
                 state.select(Selection::Chat("demo-chat-priya".to_owned()), cx);
             });
         });

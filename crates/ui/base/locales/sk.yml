@@ -358,7 +358,7 @@ settings:
     markdown_detail: "Píšte v jazyku Markdown a pred odoslaním skontrolujte formátovanie v ukážke. Ponuka formátovania vloží do konceptu značky Markdown."
     density_detail: "Zmenšiť rozostupy v chatoch a zobraziť viac správ"
     enter_detail: "Toto nastavenie sa nepoužije, keď je aktívne formátovanie správ."
-    message_actions_detail: "Reakcie a ponuka Ďalšie možnosti sa zobrazia po kliknutí pravým tlačidlom na správu, nie po presunutí kurzora nad ňu."
+    message_actions_detail: "Reagujte, odpovedajte alebo upravujte priamo v správe. Kliknutím na … zobrazíte ďalšie akcie, kliknutím pravým tlačidlom myši otvoríte celú ponuku. Po vypnutí tejto možnosti sa panel s nástrojmi zobrazí po presunutí kurzora nad správu."
     read_from_account: "Použiť nastavenie z vášho účtu Teams"
     read_receipts_detail: "Umožnite ostatným zistiť, kedy ste si prečítali ich správy, a zistite, kedy si prečítali vaše. Aby sa nastavenie v chatoch prejavilo, zatvorte a znova otvorte ich okná."
   calls:

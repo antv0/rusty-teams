@@ -40,6 +40,7 @@ pub(super) struct ScheduledFailure {
 
 pub(super) struct ScheduledRowActions {
     pub delivery: DeliveryActions,
+    pub edit: Action,
     pub menu: Option<ScheduledMenu>,
     pub hovered: HoverChange,
 }
@@ -500,9 +501,8 @@ impl ConversationView {
                     .ok();
             })
         };
-        let visible = view
-            .upgrade()
-            .is_some_and(|entity| entity.read(cx).toolbar_visible(&row.key, cx));
+        let visible = self.message_menu_visible(&row.key, cx);
+        let edit = action(Self::begin_scheduled_edit);
         Some(ScheduledRowActions {
             delivery: DeliveryActions {
                 retry,
@@ -511,11 +511,12 @@ impl ConversationView {
             },
             menu: visible.then(|| ScheduledMenu {
                 key: row.key.clone(),
-                edit: action(Self::begin_scheduled_edit),
+                edit: edit.clone(),
                 send_now: action(Self::send_scheduled_now),
                 delete: action(Self::delete_scheduled),
                 hover: hover(HoverSlot::Toolbar),
             }),
+            edit,
             hovered: hover(HoverSlot::Row),
         })
     }

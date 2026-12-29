@@ -358,7 +358,7 @@ settings:
     markdown_detail: "Pisz w języku Markdown i sprawdzaj formatowanie w podglądzie przed wysłaniem. Menu formatowania wstawia znaczniki Markdown do wersji roboczej."
     density_detail: "Zagęść czaty i zobacz więcej wiadomości"
     enter_detail: "To ustawienie nie działa, gdy formatowanie wiadomości jest aktywne."
-    message_actions_detail: "Reakcje i Więcej opcji pojawiają się po kliknięciu wiadomości prawym przyciskiem, a nie po wskazaniu jej."
+    message_actions_detail: "Reaguj, odpowiadaj i edytuj bezpośrednio w wiadomości. Kliknij …, aby zobaczyć inne akcje, lub kliknij prawym przyciskiem myszy, aby otworzyć pełne menu. Wyłącz tę opcję, aby pasek narzędzi pojawiał się po najechaniu kursorem."
     read_from_account: "Odczytywane z Twojego konta Teams"
     read_receipts_detail: "Informuj innych, kiedy widzisz ich wiadomości, i sprawdzaj, kiedy oni zobaczą Twoje. Zamknij i otwórz ponownie okna czatów, aby ustawienie zaczęło w nich działać."
   calls:

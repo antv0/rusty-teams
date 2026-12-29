@@ -23,9 +23,10 @@ use crate::views::call_card::CallActions;
 use crate::views::call_notice::RecapActions;
 use crate::views::composer::Composer;
 use crate::views::message_appear::AppearKind;
-use crate::views::message_context_menu::message_context_menu;
+use crate::views::message_context_menu::{MenuAnchor, RowMenu};
 use crate::views::message_row::{
-    DeliveryActions, RightPress, RowActions, RowSelect, SharedRowAction,
+    DeliveryActions, InlineActions, RightPress, RowActions, RowSelect, SharedRowAction,
+    is_right_aligned,
 };
 use crate::views::post_card::{PostAction, PostActions};
 use crate::views::reaction_proposal_pill::ReactionPill;
@@ -241,8 +242,16 @@ impl RenderEnv {
                 .ok();
             }) as Rc<dyn Fn(bool, &mut App)>
         });
-        let (delivery, scheduled_menu, hovered) = match scheduled {
-            Some(actions) => (actions.delivery, actions.menu, Some(actions.hovered)),
+        let actionable = is_real && !message.deleted;
+        let right_click_opens_actions = self.app.read(cx).actions_on_right_click;
+        let has_context_menu = right_click_opens_actions && (actionable || scheduled.is_some());
+        let (delivery, scheduled_menu, scheduled_edit, hovered) = match scheduled {
+            Some(actions) => (
+                actions.delivery,
+                actions.menu,
+                Some(actions.edit),
+                Some(actions.hovered),
+            ),
             None => (
                 DeliveryActions {
                     retry,
@@ -250,11 +259,11 @@ impl RenderEnv {
                     send_now: None,
                 },
                 None,
+                None,
                 hovered,
             ),
         };
-        let actionable = is_real && !message.deleted;
-        let (menu, react, reaction_controls, add_reaction) = view
+        let (menu, react, reaction_controls, mut add_reaction) = view
             .upgrade()
             .filter(|_| actionable)
             .map(|entity| {
@@ -275,70 +284,72 @@ impl RenderEnv {
                                 .as_ref()
                                 .map(|refresh| (index, refresh.action.clone()))
                         });
-                let visible = this.toolbar_visible(&message.key, cx);
+                let visible = this.message_menu_visible(&message.key, cx);
                 let menu = visible
                     .then(|| this.message_menu(message, mine.clone(), refresh, view.clone(), cx));
-                let react = menu
-                    .as_ref()
-                    .map(|menu| menu.react.clone())
-                    .unwrap_or_else(|| this.reaction_handler(&message.key, view.clone()));
                 let controls = (!message.reactions.is_empty())
                     .then(|| this.reaction_controls(&message.key, view.clone()));
-                let adder = (!message.reactions.is_empty()).then(|| {
+                let adder = (has_context_menu || !message.reactions.is_empty()).then(|| {
                     menu.as_ref()
                         .map(|menu| menu.reaction_adder())
                         .unwrap_or_else(|| this.reaction_adder(&message.key, mine, view.clone()))
                 });
-                (menu, Some(react), controls, adder)
+                let react = adder.as_ref().map(|adder| adder.react.clone());
+                (menu, react, controls, adder)
             })
             .unwrap_or((None, None, None, None));
-        let right_click_opens_actions = self.app.read(cx).actions_on_right_click;
-        let open_context = (right_click_opens_actions && actionable).then(|| {
-            let (view, key) = (view.clone(), message.key.clone());
-            Rc::new(move |position, window: &Window, cx: &mut App| {
-                let selection =
-                    gpui_kit::base::TextSelection::selected_text_at(position, window, cx);
-                view.update(cx, |this, cx| {
-                    this.open_context_menu(&key, position, selection, cx)
-                })
-                .ok();
-            }) as crate::views::message_row::OpenMessageContext
-        });
-        let context_menu = view
-            .upgrade()
-            .filter(|_| actionable)
-            .and_then(|entity| {
-                let this = entity.read(cx);
-                let open = this.context_menu_for(&message.key)?;
-                let mine = message
-                    .reactions
-                    .iter()
-                    .filter(|chip| chip.mine)
-                    .map(|chip| chip.glyph())
-                    .collect();
-                let menu = this.message_menu(message, mine, None, view.clone(), cx);
-                let (closing, outside) = (view.clone(), view.clone());
-                Some((menu, open, closing, outside))
-            })
-            .map(|(menu, open, closing, outside)| {
-                message_context_menu(
-                    menu,
-                    &open,
-                    Rc::new(move |cx| {
-                        closing
-                            .update(cx, |this, cx| this.close_context_menu(false, cx))
-                            .ok();
-                    }),
-                    Rc::new(move |cx| {
-                        outside
-                            .update(cx, |this, cx| this.close_context_menu(true, cx))
-                            .ok();
-                    }),
-                    window,
-                    cx,
-                )
+        let inline = has_context_menu.then(|| {
+            let action = |run| ConversationView::message_action(view, &message.key, run);
+            let reply = actionable.then(|| action(ConversationView::begin_reply));
+            let edit = scheduled_edit.or_else(|| {
+                (actionable && message.own).then(|| action(ConversationView::begin_edit))
             });
-        let reply = (is_real && !message.deleted && !right_click_opens_actions).then(|| {
+            let (view, key) = (view.clone(), message.key.clone());
+            InlineActions {
+                reaction: add_reaction.take(),
+                reply,
+                edit,
+                open: Rc::new(move |anchor, window, cx| {
+                    let selection = match anchor {
+                        MenuAnchor::More(_) => None,
+                        MenuAnchor::RightClick(position) => {
+                            gpui_kit::base::TextSelection::selected_text_at(position, window, cx)
+                        }
+                    };
+                    view.update(cx, |this, cx| {
+                        this.open_context_menu(&key, anchor, selection, cx)
+                    })
+                    .ok();
+                }),
+            }
+        });
+        let menu = menu
+            .map(|menu| RowMenu::Message(Box::new(menu)))
+            .or_else(|| scheduled_menu.map(RowMenu::Scheduled));
+        let (toolbar, context_menu) = if has_context_menu {
+            let context_menu = menu.and_then(|menu| {
+                let entity = view.upgrade()?;
+                let this = entity.read(cx);
+                let open = this.context_menu.clone()?;
+                let prefer_left =
+                    this.in_feed() || is_right_aligned(message.own, self.show_own_sender(cx));
+                let serial = this.context_serial;
+                let view = view.clone();
+                let close = Rc::new(move |outside, cx: &mut App| {
+                    view.update(cx, |this, cx| {
+                        if this.context_serial == serial {
+                            this.close_context_menu(outside, cx);
+                        }
+                    })
+                    .ok();
+                });
+                Some(open.render(menu, prefer_left, close, window, cx))
+            });
+            (None, context_menu)
+        } else {
+            (menu.map(|menu| menu.toolbar(cx)), None)
+        };
+        let reply = (actionable && !right_click_opens_actions).then(|| {
             let (view, key, handle) = (view.clone(), message.key.clone(), window.window_handle());
             boxed(move |cx| {
                 let (view, key) = (view.clone(), key.clone());
@@ -421,12 +432,11 @@ impl RenderEnv {
             bot,
             delivery,
             reply: reply.filter(|_| !selecting),
-            open_context: open_context.filter(|_| !selecting),
+            inline: inline.filter(|_| !selecting),
             right_press: self.right_press.clone(),
             context_menu: context_menu.filter(|_| !selecting),
             hovered: hovered.filter(|_| !selecting),
-            menu: menu.filter(|_| !selecting),
-            scheduled_menu,
+            toolbar: toolbar.filter(|_| !selecting),
             react: react.filter(|_| !selecting),
             reaction_controls,
             add_reaction: add_reaction.filter(|_| !selecting),

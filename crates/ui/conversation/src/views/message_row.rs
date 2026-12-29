@@ -1,8 +1,8 @@
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::{ElementExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -14,13 +14,13 @@ use super::avatar::{bot_avatar, person_avatar, with_presence};
 use super::call_card::{CallActions, call_card_row};
 use super::jumbo_emoji::jumbo_row;
 use super::link_preview::{link_preview_card, meeting_join_chip};
-use super::message_actions::{MessageMenu, ReactionAdder, message_toolbar};
+use super::message_actions::{Action, INLINE_BUTTON, ReactionAdder, bar_button, inline_picker};
 use super::message_appear::{AppearKind, appear};
+use super::message_context_menu::MenuAnchor;
 use super::profile_card::{opens_profile, opens_profile_on_avatar};
 use super::reaction_picker::PickHandler;
 use super::reaction_pills::{ReactionControls, reaction_pills};
 use super::reaction_proposal_pill::{ReactionPill, reaction_pill};
-use super::scheduled_toolbar::{ScheduledMenu, scheduled_toolbar};
 use super::toolbar_placement::{HoverChange, TimelineBounds, ToolbarOverflow, placed_toolbar};
 use super::translation_line::{TranslationActions, translation_line};
 use super::widgets::{icon, symbol};
@@ -129,12 +129,11 @@ pub struct RowActions {
     pub bot: Option<BotIdentity>,
     pub delivery: DeliveryActions,
     pub reply: RowAction,
-    pub open_context: Option<OpenMessageContext>,
+    pub(super) inline: Option<InlineActions>,
     pub right_press: RightPress,
     pub context_menu: Option<AnyElement>,
     pub hovered: Option<HoverChange>,
-    pub menu: Option<MessageMenu>,
-    pub scheduled_menu: Option<ScheduledMenu>,
+    pub toolbar: Option<AnyElement>,
     pub react: Option<PickHandler>,
     pub reaction_controls: Option<ReactionControls>,
     pub add_reaction: Option<ReactionAdder>,
@@ -188,9 +187,86 @@ impl RightPress {
     }
 }
 
-pub type OpenMessageContext = Rc<dyn Fn(Point<Pixels>, &Window, &mut App)>;
+type OpenMessageContext = Rc<dyn Fn(MenuAnchor, &Window, &mut App)>;
 
-pub fn on_right_click<E: InteractiveElement>(
+pub(super) struct InlineActions {
+    pub reaction: Option<ReactionAdder>,
+    pub reply: Option<Action>,
+    pub edit: Option<Action>,
+    pub open: OpenMessageContext,
+}
+
+pub fn inline_selector(index: usize, action: &str) -> String {
+    format!("message-actions/{index}/{action}")
+}
+
+impl InlineActions {
+    fn width(&self) -> f32 {
+        let count = 1
+            + usize::from(self.reaction.is_some())
+            + usize::from(self.reply.is_some())
+            + usize::from(self.edit.is_some());
+        INLINE_BUTTON * count as f32
+    }
+
+    pub(super) fn render(self, index: usize, active: bool, cx: &App) -> Div {
+        let button = |name: &'static str, label: &str, glyph| {
+            bar_button(ElementId::Name(inline_selector(index, name).into()))
+                .debug_selector(move || inline_selector(index, name))
+                .role(Role::Button)
+                .aria_label(tr(label))
+                .size(px(INLINE_BUTTON))
+                .rounded(px(6.))
+                .child(icon(glyph, 15., theme::text_muted()))
+        };
+        let command = |name, label: &str, glyph, action: Action| {
+            button(name, label, glyph).on_click(move |_, window, cx| {
+                cx.stop_propagation();
+                action(window, cx);
+            })
+        };
+        let more = button("more", "sidebar.more_options", IconName::Ellipsis)
+            .when(active, |button| button.bg(theme::popup_hover()))
+            .when(!active, |button| {
+                let bounds = Rc::new(Cell::new(Bounds::default()));
+                let measured = bounds.clone();
+                button
+                    .on_prepaint(move |bounds, _, _| measured.set(bounds))
+                    .on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        (self.open)(MenuAnchor::More(bounds.get()), window, cx);
+                    })
+            });
+        h_flex()
+            .flex_none()
+            .items_center()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                gpui_kit::base::GlobalState::suppress_text_selection(cx);
+                cx.stop_propagation();
+            })
+            .when_some(self.reaction, |line, adder| {
+                line.child(
+                    div()
+                        .debug_selector(move || inline_selector(index, "react"))
+                        .child(inline_picker(adder, cx)),
+                )
+            })
+            .when_some(self.reply, |line, reply| {
+                line.child(command(
+                    "reply",
+                    "message_menu.reply",
+                    IconName::Reply,
+                    reply,
+                ))
+            })
+            .when_some(self.edit, |line, edit| {
+                line.child(command("edit", "message_menu.edit", IconName::Pencil, edit))
+            })
+            .child(more)
+    }
+}
+
+pub(super) fn on_right_click<E: InteractiveElement>(
     element: E,
     key: &str,
     press: RightPress,
@@ -216,7 +292,7 @@ pub fn on_right_click<E: InteractiveElement>(
             if menu {
                 cx.stop_propagation();
             }
-            act(event.position, window, cx)
+            act(MenuAnchor::RightClick(event.position), window, cx)
         });
     }
     let (pressed, released, released_out) = (press.clone(), press.clone(), press);
@@ -235,7 +311,7 @@ pub fn on_right_click<E: InteractiveElement>(
                 if menu {
                     cx.stop_propagation();
                 }
-                act(event.position, window, cx);
+                act(MenuAnchor::RightClick(event.position), window, cx);
             }
         })
         .on_mouse_up_out(MouseButton::Right, move |_, _, _| {
@@ -332,9 +408,8 @@ pub(super) fn deleted_tombstone(index: usize, undo_delete: SharedRowAction) -> D
 
 fn bubble_max_width(
     row: &MessageRow,
-    timeline: &TimelineBounds,
+    extras: &BubbleExtras,
     reserved: f32,
-    compact: bool,
     directory: &Directory,
     cx: &App,
 ) -> Length {
@@ -357,7 +432,7 @@ fn bubble_max_width(
             _ => None,
         })
         .reduce(f32::max);
-    let Some(bounds) = timeline.get() else {
+    let Some(bounds) = extras.timeline.get() else {
         let ratio = if table_width.is_some() {
             TABLE_WIDTH_RATIO
         } else {
@@ -365,7 +440,7 @@ fn bubble_max_width(
         };
         return relative(ratio).into();
     };
-    let runway = runway_width(f32::from(bounds.size.width), compact);
+    let runway = runway_width(f32::from(bounds.size.width), extras.compact);
     let row_width = (runway - 2. * ROW_PADDING - reserved).max(0.);
     let mut width = row_width * MAX_WIDTH_RATIO;
     if let Some(table_width) = table_width {
@@ -482,11 +557,31 @@ fn bubble(
         || row.meeting_link.is_some()
         || row.link_preview.is_some()
         || !cards.is_empty();
-    let trailing_room = (!has_reactions
+    let buttons_width = extras
+        .inline
+        .as_ref()
+        .map_or(0., |actions| actions.width() + 4.);
+    let meta_width = meta_width(row, own, saved) + buttons_width;
+    // Narrow timelines need a wrapping footer instead of space on the last line of text.
+    let fits_inline = extras.inline.is_none()
+        || extras.timeline.get().is_some_and(|bounds| {
+            let avatar = if right_aligned {
+                0.
+            } else {
+                AVATAR_SIZE + AVATAR_GAP
+            };
+            let available = runway_width(f32::from(bounds.size.width), extras.compact)
+                - 2. * ROW_PADDING
+                - avatar
+                - 2. * BUBBLE_PADDING_X;
+            available >= meta_width + 64.
+        });
+    let trailing_room = (fits_inline
+        && !has_reactions
         && !trailing_content
         && jumbo.is_none()
         && row.blocks.last().is_some_and(Block::has_trailing_inline))
-    .then(|| meta_room(row, own, saved));
+    .then(|| (meta_width / TIME_ROOM_WIDTH).ceil() as usize);
     let meta_inline = has_text(row) && trailing_room.is_some();
     // The trailing room sits at the logical end of the text, which is the visual left of a right-to-left
     // line, so the time goes to the bottom left there instead of over the first letters.
@@ -523,68 +618,70 @@ fn bubble(
         )
     }));
     content = content.children(cards);
-    if has_reactions {
-        let pills = reaction_pills(
-            &row.reactions,
-            index,
-            own,
-            directory,
-            extras.react.clone(),
-            extras.controls.as_ref(),
-        );
-        content = content.child(
-            h_flex()
-                .gap(px(8.))
-                .items_end()
-                .when(jumbo.is_some() && right_aligned, |line| line.justify_end())
-                .child(if jumbo.is_some() {
-                    pills
-                } else {
-                    pills.flex_auto()
-                })
-                .child(shifted_right(
-                    h_flex()
-                        .flex_none()
-                        .mb(px(META_BOTTOM_INSET - bubble_padding_y(extras.compact)))
-                        .child(bubble_meta(row, index, own, saved)),
-                    jumbo.is_some(),
-                )),
-        );
-    } else if !meta_inline {
-        content = content.child(shifted_right(
-            h_flex()
-                .justify_end()
-                .child(bubble_meta(row, index, own, saved)),
-            jumbo.is_some(),
-        ));
-    }
-    element = element.child(content);
+    let meta = bubble_meta(row, index, own, saved);
+    let meta = match extras.inline {
+        Some(actions) => h_flex()
+            .gap_x(px(4.))
+            .items_center()
+            .justify_end()
+            .flex_wrap()
+            .child(actions.render(index, extras.menu_open, cx))
+            .child(meta.flex_none()),
+        None => meta,
+    };
     if meta_inline {
-        let placed = div().absolute().bottom(px(META_BOTTOM_INSET));
+        let bottom = if buttons_width > 0. {
+            bubble_padding_y(extras.compact) - 2.
+        } else {
+            META_BOTTOM_INSET
+        };
+        let placed = div().absolute().bottom(px(bottom));
         let placed = if meta_left {
             placed.left(px(META_RIGHT_INSET))
         } else {
             placed.right(px(META_RIGHT_INSET))
         };
-        element = element.child(placed.child(bubble_meta(row, index, own, saved)));
+        element = element.child(content).child(placed.child(meta));
+    } else if has_reactions {
+        let pills = reaction_pills(
+            &row.reactions,
+            index,
+            own,
+            directory,
+            extras.react,
+            extras.controls.as_ref(),
+        );
+        let footer = h_flex()
+            .gap(px(8.))
+            .items_end()
+            .when(buttons_width > 0., |line| line.flex_wrap().justify_end())
+            .when(jumbo.is_some() && right_aligned, |line| line.justify_end())
+            .child(if jumbo.is_some() {
+                pills
+            } else {
+                pills.flex_auto()
+            })
+            .child(shifted_right(
+                meta.max_w_full()
+                    .mb(px(META_BOTTOM_INSET - bubble_padding_y(extras.compact))),
+                jumbo.is_some(),
+            ));
+        element = element.child(content.child(footer));
+    } else {
+        element = element.child(content.child(shifted_right(
+            h_flex().justify_end().child(meta),
+            jumbo.is_some(),
+        )));
     }
     let toolbar_overflow = if right_aligned {
         ToolbarOverflow::Left
     } else {
         ToolbarOverflow::Right
     };
-    if let Some(menu) = extras.menu {
+    if let Some(toolbar) = extras.toolbar {
         element = element.child(placed_toolbar(
-            message_toolbar(menu, cx),
-            extras.timeline.clone(),
-            TOOLBAR_RIGHT_INSET,
-            toolbar_overflow,
-        ));
-    }
-    if let Some(menu) = extras.scheduled_menu {
-        element = element.child(placed_toolbar(
-            scheduled_toolbar(menu),
-            extras.timeline.clone(),
+            toolbar,
+            extras.timeline,
             TOOLBAR_RIGHT_INSET,
             toolbar_overflow,
         ));
@@ -595,8 +692,9 @@ fn bubble(
 #[derive(Default)]
 struct BubbleExtras {
     hover: Option<HoverChange>,
-    menu: Option<MessageMenu>,
-    scheduled_menu: Option<ScheduledMenu>,
+    toolbar: Option<AnyElement>,
+    inline: Option<InlineActions>,
+    menu_open: bool,
     react: Option<PickHandler>,
     controls: Option<ReactionControls>,
     files: Option<FileActions>,
@@ -797,7 +895,7 @@ pub fn render_skeleton_row(skeleton: &Skeleton, index: usize, compact: bool) -> 
         .into_any_element()
 }
 
-fn meta_room(row: &MessageRow, own: bool, saved: bool) -> usize {
+fn meta_width(row: &MessageRow, own: bool, saved: bool) -> f32 {
     let mut width = 12. + row.time.chars().count() as f32 * 6.;
     if saved {
         width += SAVED_MARK_SIZE + 4.;
@@ -808,7 +906,7 @@ fn meta_room(row: &MessageRow, own: bool, saved: bool) -> usize {
     if own {
         width += META_CHECK_SIZE + 4.;
     }
-    (width / TIME_ROOM_WIDTH).ceil() as usize
+    width
 }
 
 pub(super) fn has_text(row: &MessageRow) -> bool {
@@ -912,9 +1010,8 @@ fn left_row(
         .min_w_0()
         .max_w(bubble_max_width(
             row,
-            &extras.timeline,
+            &extras,
             AVATAR_SIZE + AVATAR_GAP,
-            extras.compact,
             directory,
             cx,
         ))
@@ -990,14 +1087,7 @@ fn own_row(
         h_flex().w_full().justify_end().child(
             div()
                 .min_w_0()
-                .max_w(bubble_max_width(
-                    row,
-                    &extras.timeline,
-                    0.,
-                    extras.compact,
-                    directory,
-                    cx,
-                ))
+                .max_w(bubble_max_width(row, &extras, 0., directory, cx))
                 .child(bubble(row, index, true, directory, extras, cx)),
         ),
     );
@@ -1036,12 +1126,11 @@ pub fn render_message_row(
         bot,
         delivery,
         reply,
-        open_context,
+        inline,
         right_press,
         context_menu,
         hovered,
-        menu,
-        scheduled_menu,
+        toolbar,
         react,
         reaction_controls,
         add_reaction: _,
@@ -1059,10 +1148,12 @@ pub fn render_message_row(
         compact,
         appear: appear_kind,
     } = actions;
+    let open_context = inline.as_ref().map(|actions| actions.open.clone());
     let extras = BubbleExtras {
         hover: hovered,
-        menu,
-        scheduled_menu,
+        toolbar,
+        inline,
+        menu_open: context_menu.is_some(),
         react,
         controls: reaction_controls,
         files,

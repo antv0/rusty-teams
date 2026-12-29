@@ -46,7 +46,7 @@ pub fn stored_actions_on_right_click(store: &Store) -> bool {
         .ok()
         .flatten()
         .as_deref()
-        == Some("true")
+        != Some("false")
 }
 
 pub fn stored_channel_post_order(store: &Store) -> ChannelPostOrder {
@@ -214,8 +214,12 @@ mod tests {
     }
 
     #[test]
-    fn right_click_actions_are_a_local_setting_that_starts_off() {
+    fn right_click_actions_default_on_and_respect_an_explicit_hover_preference() {
         let store = Store::open_in_memory().unwrap();
+        assert!(stored_actions_on_right_click(&store));
+        store
+            .set_meta(META_ACTIONS_ON_RIGHT_CLICK, "false")
+            .unwrap();
         assert!(!stored_actions_on_right_click(&store));
         store.set_meta(META_ACTIONS_ON_RIGHT_CLICK, "true").unwrap();
         assert!(stored_actions_on_right_click(&store));

@@ -358,7 +358,7 @@ settings:
     markdown_detail: "使用 Markdown 编写消息，发送前可通过预览检查格式。格式菜单会将 Markdown 语法插入草稿。"
     density_detail: "压缩聊天间距，以便查看更多消息"
     enter_detail: "在撰写框中启用格式设置时，此设置不生效。"
-    message_actions_detail: "右键单击消息时才显示表情回应和“更多选项”。鼠标悬停时不再显示。"
+    message_actions_detail: "直接在消息中添加表情回应、回复或编辑。单击“…”查看其他操作，或右键单击打开完整菜单。关闭此选项后，将鼠标悬停在消息上即可显示工具栏。"
     read_from_account: "从你的 Teams 帐户读取"
     read_receipts_detail: "让你和对方都能看到彼此何时已读消息。对于已打开的聊天窗口，请关闭后重新打开以使设置生效。"
   calls:

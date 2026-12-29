@@ -1,6 +1,10 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::base::GlobalState;
-use gpui_kit::component::h_flex;
+use gpui_kit::component::{
+    h_flex,
+    menu::{PopupMenu, PopupMenuItem},
+};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::message_actions::{Action, bar_button};
@@ -15,6 +19,23 @@ pub struct ScheduledMenu {
     pub send_now: Action,
     pub delete: Action,
     pub hover: HoverChange,
+}
+
+impl ScheduledMenu {
+    pub(super) fn fill(self, popup: PopupMenu, full: bool) -> PopupMenu {
+        let item = |label: &str, icon: IconName, action: Action| {
+            PopupMenuItem::new(tr(label))
+                .icon(icon)
+                .on_click(move |_, window, cx| action(window, cx))
+        };
+        popup
+            .when(full, |popup| {
+                popup.item(item("scheduled_toolbar.edit", IconName::Pencil, self.edit))
+            })
+            .item(item("message_row.send_now", IconName::Send, self.send_now))
+            .separator()
+            .item(item("common.delete", IconName::Trash, self.delete))
+    }
 }
 
 fn element_id(prefix: &str, key: &str) -> ElementId {

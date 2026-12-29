@@ -276,6 +276,7 @@ settings:
     density: Berichtdichtheid
     read_receipts: Leesbevestigingen
     message_actions: Berichtacties tonen bij rechtsklikken
+    message_actions_detail: "Reageer, antwoord of bewerk direct in het bericht. Klik op … voor andere acties of klik met de rechtermuisknop voor het volledige menu. Schakel dit uit om de werkbalk te tonen als je de muis over een bericht beweegt."
     muted_section: Gedempte items in een eigen sectie tonen
     enter_to: Als je een bericht schrijft, druk op Enter om
     markdown: "Berichten opstellen in Markdown"

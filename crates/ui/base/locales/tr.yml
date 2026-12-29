@@ -358,7 +358,7 @@ settings:
     markdown_detail: "Markdown ile yazın ve göndermeden önce önizlemede biçimlendirmeyi denetleyin. Biçimlendirme menüsü taslağınıza Markdown işaretleri ekler."
     density_detail: Sohbetlerinizi sıkıştırın ve daha fazla ileti görün
     enter_detail: Bu ayar ileti biçimlendirmesi etkinken uygulanmaz.
-    message_actions_detail: Tepkiler ve Diğer seçenekler, bir iletinin üzerine geldiğinizde değil sağ tıkladığınızda görünür.
+    message_actions_detail: "Doğrudan iletide tepki verin, yanıtlayın veya düzenleyin. Diğer eylemler için … simgesine tıklayın, tam menü için sağ tıklayın. Fareyle iletinin üzerine geldiğinizde araç çubuğunun görünmesi için bu seçeneği kapatın."
     read_from_account: Teams hesabınızdan okunur
     read_receipts_detail: İletilerini gördüğünüzde kişilerin bunu bilmesini ve sizinkileri gördüklerinde bunu bilmenizi sağlar. Ayarın açık sohbet pencerelerinde geçerli olması için bu pencereleri kapatıp yeniden açın.
   calls:

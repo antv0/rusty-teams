@@ -358,7 +358,7 @@ settings:
     markdown_detail: "使用 Markdown 撰寫訊息，並在傳送前透過預覽檢查格式。格式設定選單會在草稿中插入 Markdown 語法。"
     density_detail: "精簡顯示聊天內容以容納更多訊息"
     enter_detail: "當訊息格式設定開啟時，不會套用此設定。"
-    message_actions_detail: "改在訊息上按右鍵時才顯示心情回應與更多選項，而非游標停駐時顯示。"
+    message_actions_detail: "直接在訊息中新增心情回應、回覆或編輯。按一下「…」查看其他動作，或按右鍵開啟完整功能表。關閉此選項後，將游標移到訊息上就會顯示工具列。"
     read_from_account: "此設定來自您的 Teams 帳戶"
     read_receipts_detail: "讓對方知道您已查看他們的訊息，也讓您知道對方何時已讀。請關閉並重新開啟聊天視窗以套用設定。"
   calls:

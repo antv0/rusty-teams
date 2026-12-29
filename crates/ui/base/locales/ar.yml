@@ -1797,6 +1797,8 @@ composer:
     finding_suggestions: جارٍ البحث عن اقتراحات...
     no_suggestions: لا توجد اقتراحات
     add_to_dictionary: إضافة إلى القاموس
+    switch_language: "فحص الإملاء: %{current}. التبديل إلى %{next}"
+    setup_languages: "أضف الإنجليزية ولغة أخرى في الإعدادات > عام > فحص الإملاء للتبديل بينهما"
   menu:
     cut: قص
     copy: نسخ

@@ -3404,6 +3404,61 @@ two https://c.d"
         typist
     }
 
+    #[gpui_kit::test]
+    fn spellcheck_toggle_rechecks_the_draft_and_remembers_the_chat(cx: &mut TestAppContext) {
+        let mut typist = markdown_typist(cx);
+        let composer = typist.composer.clone();
+        let mut visual = gpui_kit::VisualTestContext::from_window(typist.handle, typist.cx);
+        let app = composer.read_with(&visual, |composer, _| composer.app.clone());
+        app.update(&mut visual, |state, _| {
+            state.spellcheck.spellers = Some(crate::spellcheck::Spellers::from_word_lists(&[
+                ("en-US", "1\nhello\n"),
+                ("fr", "1\nbonjour\n"),
+            ]));
+        });
+        let check = |visual: &mut gpui_kit::VisualTestContext, expected: &str| {
+            visual.run_until_parked();
+            visual
+                .executor()
+                .advance_clock(std::time::Duration::from_millis(300));
+            visual.run_until_parked();
+            visual.update(|window, cx| {
+                let composer = composer.read(cx);
+                assert!(composer.has_focus(window, cx));
+                assert_eq!(composer.input.read(cx).value(), "bonjour hello ");
+                let wrong: Vec<_> = [0..7, 8..13]
+                    .iter()
+                    .filter_map(|range| composer.misspelled_at(range).map(|(_, word)| word))
+                    .collect();
+                assert_eq!(wrong, [expected]);
+                window.render_frame(cx);
+            });
+        };
+        let button = super::super::spelling::LANGUAGE_TAG;
+        typist.open_chat("one");
+        typist.type_text("bonjour hello ");
+        check(&mut visual, "hello");
+        let toggle = visual.debug_bounds(button).unwrap();
+        visual.simulate_click(toggle.center(), Default::default());
+        check(&mut visual, "bonjour");
+        typist.open_chat("two");
+        typist.type_text("bonjour hello ");
+        check(&mut visual, "hello");
+        typist.open_chat("one");
+        check(&mut visual, "bonjour");
+        visual.simulate_click(toggle.center(), Default::default());
+        check(&mut visual, "hello");
+
+        app.update(&mut visual, |state, cx| {
+            state.set_spellcheck_enabled(false, cx)
+        });
+        visual.update(|window, cx| window.render_frame(cx));
+        assert!(visual.debug_bounds(button).is_none());
+        assert!(composer.read_with(&visual, |composer, _| {
+            composer.misspelled_at(&(8..13)).is_none()
+        }));
+    }
+
     /// Opens a sent message for editing in Markdown mode, types `extra` at its end and saves.
     fn saved_markdown_edit(cx: &mut TestAppContext, sent: &str, extra: &str) -> String {
         let mut typist = markdown_typist(cx);

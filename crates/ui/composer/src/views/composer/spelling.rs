@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
@@ -7,19 +7,23 @@ use gpui_kit::component::input::{
     Copy, Cut, Paste, SelectAll, TextDecoration, TextDecorationCollection, TextareaMode,
 };
 use gpui_kit::component::native_menu::NativeMenu;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::*;
 use serde::Deserialize;
 use teams_core::{LineKind, MarkKind};
 
-use super::Composer;
+use super::{COMPOSER_BUTTON_SIZE, COMPOSER_ICON_SIZE, Composer};
 use crate::app_state::AppEvent;
-use crate::i18n::tr;
-use crate::spellcheck::Speller;
+use crate::i18n::{tr, tr_with};
+use crate::settings_section::SettingsSection;
+use crate::spellcheck::{Speller, native_name};
 use crate::theme;
+use crate::views::widgets::symbol;
 
 const CHECK_DELAY: Duration = Duration::from_millis(250);
 const SUGGESTED_WORDS: usize = 5;
 const SUGGESTION_BATCHES: usize = 4;
+pub(super) const LANGUAGE_TAG: &str = "composer/actions/spelling-language";
 
 #[derive(Action, Clone, PartialEq, Eq, Deserialize)]
 #[action(namespace = composer, no_json)]
@@ -36,6 +40,7 @@ pub struct AddToDictionary {
 }
 
 pub(super) struct Spelling {
+    english_chats: HashSet<String>,
     decorations: TextDecorationCollection<TextareaMode>,
     misspelled: Vec<(Range<usize>, String)>,
     suggestions: HashMap<String, Vec<String>>,
@@ -58,9 +63,11 @@ impl Spelling {
         let events = cx.subscribe(app, |this, _, event: &AppEvent, cx| {
             if matches!(event, AppEvent::Spellcheck) {
                 this.schedule_spellcheck(false, cx);
+                cx.notify();
             }
         });
         Spelling {
+            english_chats: HashSet::new(),
             decorations,
             misspelled: Vec::new(),
             suggestions: HashMap::new(),
@@ -93,7 +100,98 @@ fn misspelled_style() -> HighlightStyle {
     }
 }
 
+fn language_names(speller: &Speller) -> String {
+    speller
+        .languages()
+        .map(native_name)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 impl Composer {
+    fn english_spelling(&self) -> bool {
+        self.spelling
+            .english_chats
+            .contains(self.conversation_id.as_deref().unwrap_or_default())
+    }
+
+    fn toggle_spelling_language(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let chat = self.conversation_id.as_deref().unwrap_or_default();
+        if !self.spelling.english_chats.remove(chat) {
+            self.spelling.english_chats.insert(chat.to_owned());
+        }
+        self.schedule_spellcheck(false, cx);
+        if !self.has_focus(window, cx) {
+            self.focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn render_spelling_language(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        let spellcheck = &self.app.read(cx).spellcheck;
+        if !spellcheck.enabled {
+            return None;
+        }
+        let spellers = spellcheck.spellers.as_ref()?;
+        let english = self.english_spelling();
+        let button = div()
+            .id("composer-spelling-language")
+            .debug_selector(|| LANGUAGE_TAG.into())
+            .size(px(COMPOSER_BUTTON_SIZE))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(8.))
+            .cursor_pointer()
+            .hover(|button| button.bg(theme::popup_hover()))
+            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                window.prevent_default();
+                cx.stop_propagation();
+            });
+        let Some(next) = spellers.alternative(english) else {
+            return Some(
+                button
+                    .child(symbol(
+                        "spellcheck",
+                        COMPOSER_ICON_SIZE,
+                        theme::text_muted(),
+                    ))
+                    .tooltip(|window, cx| {
+                        Tooltip::new(tr("composer.spelling.setup_languages")).build(window, cx)
+                    })
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.app.update(cx, |state, cx| {
+                            state.open_settings(SettingsSection::General, cx)
+                        });
+                    })),
+            );
+        };
+        let current = spellers.active(english).clone();
+        let next = next.clone();
+        let label = current.language_label()?;
+        Some(
+            button
+                .text_size(px(12.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(theme::text_muted())
+                .child(label)
+                .tooltip(move |window, cx| {
+                    Tooltip::new(tr_with(
+                        "composer.spelling.switch_language",
+                        &[
+                            ("current", &language_names(&current)),
+                            ("next", &language_names(&next)),
+                        ],
+                    ))
+                    .build(window, cx)
+                })
+                .on_click(
+                    cx.listener(|this, _, window, cx| this.toggle_spelling_language(window, cx)),
+                ),
+        )
+    }
+
     pub(super) fn track_spelling_input(&mut self, cx: &mut Context<Self>) {
         let state = self.input.read(cx);
         let capabilities = state.context_menu_capabilities();
@@ -143,7 +241,10 @@ impl Composer {
             let spellcheck = &self.app.read(cx).spellcheck;
             (
                 spellcheck.enabled,
-                spellcheck.speller.clone(),
+                spellcheck
+                    .spellers
+                    .as_ref()
+                    .map(|spellers| spellers.active(self.english_spelling()).clone()),
                 spellcheck.own_words.clone(),
             )
         };
@@ -155,12 +256,13 @@ impl Composer {
             self.app.update(cx, |state, cx| state.ensure_speller(cx));
             return;
         };
-        if !self
+        let switched = !self
             .spelling
             .speller
             .as_ref()
-            .is_some_and(|known| Arc::ptr_eq(known, &speller))
-        {
+            .is_some_and(|known| Arc::ptr_eq(known, &speller));
+        if switched {
+            self.clear_spelling(cx);
             self.spelling.suggestions.clear();
             self.spelling.speller = Some(speller.clone());
         }
@@ -170,7 +272,9 @@ impl Composer {
         self.spelling.checked = (text.clone(), cursor);
         let unchecked = self.unchecked_ranges(cx);
         self.spelling.task = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(CHECK_DELAY).await;
+            if !switched || typing {
+                cx.background_executor().timer(CHECK_DELAY).await;
+            }
             let checked_text = text.clone();
             let checking = speller.clone();
             let misspelled = cx
@@ -257,7 +361,7 @@ impl Composer {
         batch
     }
 
-    fn misspelled_at(&self, selection: &Range<usize>) -> Option<(Range<usize>, String)> {
+    pub(super) fn misspelled_at(&self, selection: &Range<usize>) -> Option<(Range<usize>, String)> {
         let text = &self.previous_value;
         self.spelling
             .misspelled

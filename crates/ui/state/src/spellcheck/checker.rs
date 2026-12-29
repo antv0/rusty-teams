@@ -1,16 +1,79 @@
 use std::collections::HashSet;
 use std::ops::Range;
+use std::sync::Arc;
 
 const APOSTROPHES: [char; 2] = ['\'', '\u{2019}'];
 const SUGGESTION_LIMIT: usize = 5;
 
+/// Keep both sets loaded so a composer can switch without reading dictionary files again.
+pub struct Spellers {
+    preferred: Arc<Speller>,
+    english: Option<Arc<Speller>>,
+}
+
+impl Spellers {
+    pub fn new(
+        dictionaries: impl IntoIterator<Item = (&'static str, spellbook::Dictionary)>,
+    ) -> Self {
+        let (english, preferred): (Vec<_>, Vec<_>) = dictionaries
+            .into_iter()
+            .partition(|(code, _)| super::is_english(code));
+        let (preferred, english) = if preferred.is_empty() {
+            (english, None)
+        } else {
+            (
+                preferred,
+                (!english.is_empty()).then(|| Arc::new(Speller::new(english))),
+            )
+        };
+        Self {
+            preferred: Arc::new(Speller::new(preferred)),
+            english,
+        }
+    }
+
+    pub fn active(&self, english: bool) -> &Arc<Speller> {
+        match &self.english {
+            Some(speller) if english => speller,
+            _ => &self.preferred,
+        }
+    }
+
+    pub fn alternative(&self, english: bool) -> Option<&Arc<Speller>> {
+        self.english.as_ref().map(|_| self.active(!english))
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn from_word_lists(lists: &[(&'static str, &str)]) -> Self {
+        Self::new(lists.iter().map(|&(code, words)| {
+            (
+                code,
+                spellbook::Dictionary::new("SET UTF-8\n", words).unwrap(),
+            )
+        }))
+    }
+}
+
 pub struct Speller {
-    dictionaries: Vec<spellbook::Dictionary>,
+    dictionaries: Vec<(&'static str, spellbook::Dictionary)>,
 }
 
 impl Speller {
-    pub fn new(dictionaries: Vec<spellbook::Dictionary>) -> Self {
+    fn new(dictionaries: Vec<(&'static str, spellbook::Dictionary)>) -> Self {
         Self { dictionaries }
+    }
+
+    pub fn languages(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.dictionaries.iter().map(|(code, _)| *code)
+    }
+
+    pub fn language_label(&self) -> Option<String> {
+        let mut codes = self.languages();
+        let mut label = codes.next()?.split('-').next()?.to_ascii_uppercase();
+        if codes.next().is_some() {
+            label.push('+');
+        }
+        Some(label)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -24,7 +87,7 @@ impl Speller {
             || self
                 .dictionaries
                 .iter()
-                .any(|dictionary| dictionary.check(word))
+                .any(|(_, dictionary)| dictionary.check(word))
     }
 
     pub fn misspelled(&self, text: &str, own_words: &HashSet<String>) -> Vec<Range<usize>> {
@@ -40,7 +103,7 @@ impl Speller {
     pub fn suggestions(&self, word: &str) -> Vec<String> {
         let mut suggestions: Vec<String> = Vec::new();
         let mut found = Vec::new();
-        for dictionary in &self.dictionaries {
+        for (_, dictionary) in &self.dictionaries {
             found.clear();
             dictionary.suggest(word, &mut found);
             for suggestion in found.drain(..) {
@@ -142,7 +205,7 @@ fn words_in_chunk(chunk: &str, offset: usize, ranges: &mut Vec<Range<usize>>) {
 mod tests {
     use std::collections::HashSet;
 
-    use super::{Speller, words};
+    use super::{Speller, Spellers, words};
 
     fn texts(text: &str) -> Vec<&str> {
         words(text).into_iter().map(|range| &text[range]).collect()
@@ -175,7 +238,7 @@ mod tests {
     fn own_words_and_any_dictionary_accept_a_word() {
         let english = spellbook::Dictionary::new("SET UTF-8\n", "2\nhello\nworld\n").unwrap();
         let polish = spellbook::Dictionary::new("SET UTF-8\n", "1\ncześć\n").unwrap();
-        let speller = Speller::new(vec![english, polish]);
+        let speller = Speller::new(vec![("en-US", english), ("pl", polish)]);
         let own = HashSet::from(["rusty".to_owned()]);
         let text = "hello cześć wrold Rusty";
         let wrong: Vec<_> = speller
@@ -188,11 +251,52 @@ mod tests {
     }
 
     #[test]
+    fn suggestions_follow_the_selected_dictionaries_and_share_personal_words() {
+        let spellers = Spellers::from_word_lists(&[
+            ("en-GB", "1\ncolour\n"),
+            ("en-US", "1\ncolor\n"),
+            ("fr", "1\ncouleur\n"),
+        ]);
+        let own = HashSet::from(["rusty".to_owned()]);
+        let preferred = spellers.active(false);
+        let english = spellers.active(true);
+        assert!(preferred.misspelled("couleur Rusty", &own).is_empty());
+        assert!(english.misspelled("color colour Rusty", &own).is_empty());
+        assert_eq!(preferred.suggestions("couelur"), ["couleur"]);
+        assert!(
+            !english
+                .suggestions("couelur")
+                .iter()
+                .any(|word| word == "couleur")
+        );
+        assert!(
+            english
+                .suggestions("colro")
+                .iter()
+                .any(|word| word == "color")
+        );
+    }
+
+    #[test]
+    fn a_single_available_language_stays_active_for_both_preferences() {
+        for code in ["fr", "en-GB"] {
+            let spellers = Spellers::from_word_lists(&[(code, "1\ntest\n")]);
+            for english in [false, true] {
+                assert!(spellers.alternative(english).is_none());
+                assert_eq!(
+                    spellers.active(english).misspelled("tset", &HashSet::new()),
+                    [0..4]
+                );
+            }
+        }
+    }
+
+    #[test]
     fn closer_suggestions_come_first() {
         let dictionary =
             spellbook::Dictionary::new("SET UTF-8\nTRY adeinc\n", "2\ncandida\ncandidate\n")
                 .unwrap();
-        let speller = Speller::new(vec![dictionary]);
+        let speller = Speller::new(vec![("en-US", dictionary)]);
         assert_eq!(
             speller.suggestions("candiate").first().map(String::as_str),
             Some("candidate")

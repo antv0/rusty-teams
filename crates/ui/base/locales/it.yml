@@ -1797,6 +1797,8 @@ composer:
     finding_suggestions: Ricerca di suggerimenti...
     no_suggestions: Nessun suggerimento
     add_to_dictionary: Aggiungi al dizionario
+    switch_language: "Controllo ortografico: %{current}. Passa a %{next}"
+    setup_languages: "Aggiungi l’inglese e un’altra lingua in Impostazioni > Generale > Controllo ortografico per passare da una lingua all’altra"
   menu:
     cut: Taglia
     copy: Copia

@@ -4,10 +4,9 @@ mod dictionaries;
 
 use std::collections::HashSet;
 use std::ops::Range;
-use std::sync::Arc;
 
 pub use catalog::{LANGUAGES, Language, default_languages, find, native_name};
-pub use checker::{Speller, words};
+pub use checker::{Speller, Spellers, words};
 pub use dictionaries::{DictionaryFiles, decode, download, load, locate};
 
 const ENABLED_KEY: &str = "spellcheck.enabled";
@@ -19,7 +18,7 @@ pub struct SpellcheckState {
     pub enabled: bool,
     pub languages: Vec<String>,
     pub own_words: HashSet<String>,
-    pub speller: Option<Arc<Speller>>,
+    pub spellers: Option<Spellers>,
     pub loading: bool,
     pub downloading: HashSet<String>,
     pub failed: HashSet<String>,
@@ -28,16 +27,16 @@ pub struct SpellcheckState {
 
 impl SpellcheckState {
     pub fn misspelled(&self, text: &str) -> Vec<Range<usize>> {
-        match (&self.speller, self.enabled) {
-            (Some(speller), true) => speller.misspelled(text, &self.own_words),
+        match (&self.spellers, self.enabled) {
+            (Some(spellers), true) => spellers.active(false).misspelled(text, &self.own_words),
             _ => Vec::new(),
         }
     }
 
     pub fn suggestions(&self, word: &str) -> Vec<String> {
-        self.speller
+        self.spellers
             .as_ref()
-            .map(|speller| speller.suggestions(word))
+            .map(|spellers| spellers.active(false).suggestions(word))
             .unwrap_or_default()
     }
 }
@@ -52,6 +51,10 @@ pub fn save_enabled(store: &store::Store, enabled: bool) {
     }
 }
 
+fn is_english(code: &str) -> bool {
+    code.split('-').next() == Some("en")
+}
+
 pub fn load_languages(store: &store::Store, fallback: &[&str]) -> Vec<String> {
     match store.meta(LANGUAGES_KEY).ok().flatten() {
         Some(saved) => saved
@@ -59,10 +62,21 @@ pub fn load_languages(store: &store::Store, fallback: &[&str]) -> Vec<String> {
             .filter(|code| find(code).is_some())
             .map(str::to_owned)
             .collect(),
-        None => default_languages(fallback)
-            .into_iter()
-            .filter(|code| find(code).and_then(locate).is_some())
-            .collect(),
+        None => {
+            let mut languages: Vec<_> = default_languages(fallback)
+                .into_iter()
+                .filter(|code| find(code).and_then(locate).is_some())
+                .collect();
+            if !languages.is_empty()
+                && !languages.iter().any(|code| is_english(code))
+                && let Some(english) = LANGUAGES
+                    .iter()
+                    .find(|language| is_english(language.code) && locate(language).is_some())
+            {
+                languages.push(english.code.to_owned());
+            }
+            languages
+        }
     }
 }
 

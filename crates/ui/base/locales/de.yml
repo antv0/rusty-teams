@@ -1797,6 +1797,8 @@ composer:
     finding_suggestions: Vorschläge werden gesucht...
     no_suggestions: Keine Vorschläge
     add_to_dictionary: Zum Wörterbuch hinzufügen
+    switch_language: "Rechtschreibprüfung: %{current}. Zu %{next} wechseln"
+    setup_languages: "Fügen Sie unter Einstellungen > Allgemein > Rechtschreibprüfung Englisch und eine weitere Sprache hinzu, um zwischen beiden zu wechseln"
   menu:
     cut: Ausschneiden
     copy: Kopieren

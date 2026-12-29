@@ -1797,6 +1797,8 @@ composer:
     finding_suggestions: 正在尋找建議...
     no_suggestions: 沒有建議
     add_to_dictionary: 新增至字典
+    switch_language: "拼字檢查：%{current}。切換至%{next}"
+    setup_languages: "在「設定 > 一般 > 拼字檢查」中新增英文和另一種語言，即可在兩種語言之間切換"
   menu:
     cut: 剪下
     copy: 複製

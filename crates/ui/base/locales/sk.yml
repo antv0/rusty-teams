@@ -1797,6 +1797,8 @@ composer:
     finding_suggestions: Vyhľadávajú sa návrhy...
     no_suggestions: Žiadne návrhy
     add_to_dictionary: Pridať do slovníka
+    switch_language: "Kontrola pravopisu: %{current}. Prepnúť na jazyk %{next}"
+    setup_languages: "V časti Nastavenia > Všeobecné > Kontrola pravopisu pridajte angličtinu a ďalší jazyk, aby ste medzi nimi mohli prepínať"
   menu:
     cut: Vystrihnúť
     copy: Kopírovať

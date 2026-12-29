@@ -1797,6 +1797,8 @@ composer:
     finding_suggestions: Szukanie sugestii...
     no_suggestions: Brak sugestii
     add_to_dictionary: Dodaj do słownika
+    switch_language: "Sprawdzanie pisowni: %{current}. Zmień język na %{next}"
+    setup_languages: "W sekcji Ustawienia > Ogólne > Sprawdzanie pisowni dodaj język angielski i jeszcze jeden język, aby móc się między nimi przełączać"
   menu:
     cut: Wytnij
     copy: Kopiuj

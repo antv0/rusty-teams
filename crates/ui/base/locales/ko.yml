@@ -1797,6 +1797,8 @@ composer:
     finding_suggestions: "제안 찾는 중..."
     no_suggestions: "제안 없음"
     add_to_dictionary: "사전에 추가"
+    switch_language: "맞춤법 검사: %{current}. %{next}(으)로 전환"
+    setup_languages: "두 언어를 번갈아 사용하려면 설정 > 일반 > 맞춤법 검사에서 영어와 다른 언어 하나를 추가하세요"
   menu:
     cut: "잘라내기"
     copy: "복사"

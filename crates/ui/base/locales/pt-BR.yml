@@ -1797,6 +1797,8 @@ composer:
     finding_suggestions: "Buscando sugestões..."
     no_suggestions: "Nenhuma sugestão"
     add_to_dictionary: "Adicionar ao dicionário"
+    switch_language: "Verificação ortográfica: %{current}. Mudar para %{next}"
+    setup_languages: "Adicione o inglês e outro idioma em Configurações > Geral > Verificação ortográfica para alternar entre eles"
   menu:
     cut: "Recortar"
     copy: "Copiar"

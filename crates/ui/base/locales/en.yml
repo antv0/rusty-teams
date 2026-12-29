@@ -1797,6 +1797,8 @@ composer:
     finding_suggestions: Finding suggestions...
     no_suggestions: No suggestions
     add_to_dictionary: Add to dictionary
+    switch_language: "Spell check: %{current}. Switch to %{next}"
+    setup_languages: "Add English and another language in Settings > General > Spell check to switch between them"
   menu:
     cut: Cut
     copy: Copy

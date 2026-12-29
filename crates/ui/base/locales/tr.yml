@@ -1797,6 +1797,8 @@ composer:
     finding_suggestions: "Öneriler aranıyor..."
     no_suggestions: "Öneri yok"
     add_to_dictionary: "Sözlüğe ekle"
+    switch_language: "Yazım denetimi: %{current}. Şu dile geç: %{next}"
+    setup_languages: "İki dil arasında geçiş yapmak için Ayarlar > Genel > Yazım denetimi bölümünden İngilizce ve bir dil daha ekleyin"
   menu:
     cut: "Kes"
     copy: "Kopyala"

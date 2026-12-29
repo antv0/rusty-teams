@@ -1,10 +1,8 @@
-use std::sync::Arc;
-
 use gpui_kit::*;
 
 use crate::app_state::{AppEvent, AppState};
 use crate::runtime;
-use crate::spellcheck::{self, Speller};
+use crate::spellcheck::{self, Spellers};
 
 impl AppState {
     pub fn load_spellcheck_settings(&mut self) {
@@ -18,7 +16,7 @@ impl AppState {
     }
 
     pub fn ensure_speller(&mut self, cx: &mut Context<Self>) {
-        if self.spellcheck.enabled && self.spellcheck.speller.is_none() && !self.spellcheck.loading
+        if self.spellcheck.enabled && self.spellcheck.spellers.is_none() && !self.spellcheck.loading
         {
             self.reload_speller(cx);
         }
@@ -40,18 +38,18 @@ impl AppState {
                             log::warn!("spell check dictionary {} failed: {error}", language.code)
                         })
                         .ok()
-                })
-                .collect();
-            Speller::new(dictionaries)
+                        .map(|dictionary| (language.code, dictionary))
+                });
+            Spellers::new(dictionaries)
         });
         cx.spawn(async move |this, cx| {
-            let speller = loading.await;
+            let spellers = loading.await;
             this.update(cx, |state, cx| {
                 if state.spellcheck.generation != generation {
                     return;
                 }
                 state.spellcheck.loading = false;
-                state.spellcheck.speller = Some(Arc::new(speller));
+                state.spellcheck.spellers = Some(spellers);
                 cx.emit(AppEvent::Spellcheck);
                 cx.notify();
             })
